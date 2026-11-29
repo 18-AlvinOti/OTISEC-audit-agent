@@ -23,7 +23,7 @@ export function Pipeline({ phases, phase = -1, running = false, style = {} }: Pr
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontFamily: 'var(--font-mono)', fontSize: 'var(--text-nano)',
               border: `1px solid ${active ? 'var(--teal-400)' : done ? 'var(--teal-800)' : 'var(--border-2)'}`,
-              background: active ? 'rgba(4,52,44,0.6)' : done ? 'var(--teal-900)' : 'transparent',
+              background: active ? 'var(--fill-teal)' : done ? 'var(--teal-900)' : 'transparent',
               color: active ? 'var(--teal-200)' : done ? 'var(--teal-400)' : 'inherit',
             }}>
               {done ? '✓' : i + 1}

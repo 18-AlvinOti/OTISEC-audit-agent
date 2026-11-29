@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/build-findings-index.mjs",
     "dev": "react-router dev",
+    "prebuild": "node scripts/build-findings-index.mjs",
     "build": "react-router build",
     "start": "react-router-serve ./build/server/index.js",
+    "pretypecheck": "node scripts/build-findings-index.mjs",
     "typecheck": "react-router typegen && tsc"
   },
   "dependencies": {

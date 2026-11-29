@@ -28,7 +28,7 @@ export function Button({ variant = 'primary', children, icon, disabled, fullWidt
     primary: {
       fontWeight: 700,
       background: hover && !disabled ? 'var(--cta-emerald-hover)' : 'var(--cta-emerald)',
-      color: '#060B14',
+      color: '#FFFFFF',
       border: '1px solid var(--cta-emerald)',
     },
     ghost: {
@@ -39,12 +39,12 @@ export function Button({ variant = 'primary', children, icon, disabled, fullWidt
     'ghost-neutral': {
       fontWeight: 400,
       color: hover && !disabled ? 'var(--text-2)' : 'var(--text-4)',
-      border: `1px solid ${hover && !disabled ? 'rgba(255,255,255,0.2)' : 'var(--border-2)'}`,
+      border: `1px solid ${hover && !disabled ? 'var(--ws-navy)' : 'var(--border-2)'}`,
     },
     'ghost-danger': {
       fontWeight: 400,
-      color: hover && !disabled ? '#fca5a5' : 'var(--text-4)',
-      border: `1px solid ${hover && !disabled ? 'rgba(239,68,68,0.5)' : 'var(--border-2)'}`,
+      color: hover && !disabled ? '#BE123C' : 'var(--text-4)',
+      border: `1px solid ${hover && !disabled ? '#FECDD3' : 'var(--border-2)'}`,
     },
   }
   return (

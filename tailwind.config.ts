@@ -7,17 +7,24 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        mono: ['Space Mono', 'monospace'],
-        sans: ['Syne', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        display: ['Newsreader', 'Georgia', 'serif'],
       },
       // Named type scale — mirrors the --text-* tokens in app.css so the scale is
       // enforceable as utilities (text-nano … text-label) instead of arbitrary text-[Npx].
       fontSize: {
-        nano: '8px',
-        micro: '9px',
-        tiny: '10px',
-        label: '11px',
-        code: '11px',
+        nano: '9px',
+        micro: '10px',
+        tiny: '11px',
+        label: '12px',
+        code: '12px',
+      },
+      boxShadow: {
+        ledger: '0 10px 30px -10px rgba(11, 31, 58, 0.08), 0 1px 3px rgba(11, 31, 58, 0.05)',
+        workbench: '0 24px 60px -15px rgba(11, 31, 58, 0.14), 0 0 0 1px #D8E0EA',
+        bullion: '0 8px 24px -4px rgba(180, 83, 9, 0.28)',
+        signal: '0 8px 24px -4px rgba(5, 150, 105, 0.24)',
       },
       colors: {
         teal: {

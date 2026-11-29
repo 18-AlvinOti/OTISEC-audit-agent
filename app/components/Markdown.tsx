@@ -21,7 +21,7 @@ const components: Components = {
     // Fenced code blocks carry a language className; inline `refs` don't.
     if (className) {
       return (
-        <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-code)', color: 'var(--text-3)' }}>
+        <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-code)', color: '#E2E8F0' }}>
           {children}
         </code>
       )
@@ -39,7 +39,7 @@ const components: Components = {
   pre: ({ children }) => (
     <pre style={{
       fontFamily: 'var(--font-mono)', fontSize: 'var(--text-code)',
-      background: 'var(--fill-code)', borderRadius: 'var(--radius-md)', padding: 12,
+      background: 'var(--fill-code)', color: '#E2E8F0', borderRadius: 'var(--radius-md)', padding: 12,
       lineHeight: 'var(--leading-relaxed)', border: '1px solid var(--border-4)',
       overflowX: 'auto', margin: '0 0 8px',
     }}>

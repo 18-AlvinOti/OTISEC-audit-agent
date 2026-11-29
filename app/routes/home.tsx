@@ -1,17 +1,12 @@
 import { useState, useCallback, useRef, useMemo } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Form } from 'react-router'
-import { AlertTriangle, ExternalLink, ChevronDown, ChevronRight } from 'lucide-react'
+import {
+  AlertTriangle, Anchor, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Copy,
+  ExternalLink, FileText, Scale, Search, Upload, X, Zap,
+} from 'lucide-react'
 import FindingCard from '@/components/FindingCard'
-import { Icon } from '@/components/Icon'
-import { Button } from '@/components/Button'
-import { Tabs } from '@/components/Tabs'
-import { SbSection } from '@/components/SbSection'
-import { SevBadge } from '@/components/SevBadge'
-import { Dropzone } from '@/components/Dropzone'
-import { Pipeline } from '@/components/Pipeline'
 import { ProgressBar } from '@/components/ProgressBar'
-import { StatCard } from '@/components/StatCard'
+import { Markdown } from '@/components/Markdown'
 import { PROB_MODELS, AAVE_CHECKLIST, VULN_MATRIX, DEMO_FINDINGS, CHAINLIGHT_INSIGHTS, Finding, Lead, SoloditRef } from '@/lib/data'
 import { requireAuth } from '@/lib/session.server'
 import { savePastReport } from '@/lib/reports'
@@ -20,8 +15,19 @@ import { SiteFooter } from '@/components/SiteFooter'
 import { PastReportsList } from '@/components/PastReportsList'
 import { ExportButtons } from '@/components/ExportButtons'
 import { classifyFiles, relativeName } from '@/lib/scopeFilter'
+import { openQuoteDrawer } from '@/lib/quote'
+import {
+  HERO_METRICS, GATES, PROTOCOL_STRIP, FEATURED_REPORTS, CAPABILITIES, SELF_SERVE_FEATURES, RETAINER_FEATURES,
+} from '@/lib/sentinelContent'
 import JSZip from 'jszip'
 import type { Route } from './+types/home'
+
+export function meta(_: Route.MetaArgs) {
+  return [
+    { title: 'OTISEC SENTINEL · Institutional Smart Contract Security & V2.2 Workbench' },
+    { name: 'description', content: 'Institutional-grade smart contract security: a 12-lens business-logic sweep with mandatory 4-gate validation, Foundry PoCs, Bayesian risk scoring and full manual audit retainers.' },
+  ]
+}
 
 async function processUploadedFiles(rawFiles: File[]): Promise<{ codeFiles: File[]; readmeText: string }> {
   const codeFiles: File[] = []
@@ -354,1020 +360,834 @@ export default function Home() {
     : SCORE_DIMS
   const overall = Math.round(scoreDims.reduce((a, d) => a + d.v, 0) / scoreDims.length)
 
+  // ── Presentation-only state (V2.2 layout) ──
+  const [matrixQuery, setMatrixQuery] = useState('')
+  const [reportKey, setReportKey] = useState<string | null>(null)
+  const [toast, setToast] = useState('')
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showToast = (msg: string) => {
+    setToast(msg)
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(''), 3200)
+  }
+
+  const queriedMatrix = matrixQuery
+    ? filteredMatrix.filter(v => [v.n, v.swc, v.dasp, v.prob, v.aave, v.det, v.precedent || ''].join(' ').toLowerCase().includes(matrixQuery.toLowerCase()))
+    : filteredMatrix
+
+  // Four-gate stepper mirrors the real pipeline: gates advance with the phase index while running,
+  // all pass when the audit returns, and halt if the API call failed.
+  const gatesPassed = running ? Math.min(4, Math.floor((phase + 1) / 2)) : 0
+  const gateState = (i: number): 'READY' | 'QUEUED' | 'RUNNING' | 'PASSED' | 'HALTED' => {
+    if (running) return i < gatesPassed ? 'PASSED' : i === gatesPassed ? 'RUNNING' : 'QUEUED'
+    if (!hasRun) return 'READY'
+    return apiError ? 'HALTED' : 'PASSED'
+  }
+  const gateStatusText = running
+    ? `Running 12-agent sweep · ${progressLabel || 'initialising'}`
+    : !hasRun
+      ? 'All 4 Gates Ready · Zero False-Positive Filter'
+      : apiError
+        ? 'Pipeline halted — see error below'
+        : `4/4 Validation Gates Applied · ${findings.length} finding${findings.length === 1 ? '' : 's'} survived`
+
+  // Lead finding panel: the top real finding after a run, or a clearly-labelled sample before one.
+  const isSample = !hasRun
+  const lead: Finding | null = findings[0] ?? (hasRun ? null : DEMO_FINDINGS.lending[0])
+  const leadPoc = (lead?.poc || '').replace(/```[a-zA-Z]*\n?/g, '').trim()
+
+  const copyPoc = async () => {
+    try {
+      await navigator.clipboard.writeText(leadPoc)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = leadPoc
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    showToast('Foundry PoC copied to clipboard')
+  }
+
+  const report = FEATURED_REPORTS.find(r => r.key === reportKey) || null
+
+  const TABS: { key: Tab; label: string; count?: number }[] = [
+    { key: 'audit', label: 'Audit Engine', count: findings.length || undefined },
+    { key: 'prob', label: 'Probability Models', count: 17 },
+    { key: 'aave', label: 'Aave Checklist', count: totalAaveItems },
+    { key: 'matrix', label: 'Vuln Matrix', count: VULN_MATRIX.length },
+    { key: 'insights', label: 'ChainLight 2024' },
+    { key: 'score', label: 'Bayesian Risk Score' },
+    { key: 'history', label: 'History' },
+  ]
+
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-app)' }}>
+    <div className="min-h-screen flex flex-col bg-[#F4F6F9] text-[#0B1F3A]">
       <SiteNav />
 
-      {/* NAV */}
-      <nav data-chrome="cream" className="flex items-center justify-between px-5 py-2 border-b sticky top-0 z-50"
-        style={{ background: 'var(--cream-bg)', borderColor: 'var(--cream-border)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}>
-        {/* Brand lives once, in the SiteNav above — this band is context + tools only. */}
-        <div className="font-mono uppercase tracking-widest" style={{ fontSize: '9px', color: 'var(--fg-muted)' }}>
-          Smart Contract Auditor · v2.2
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 pointer-events-none">
+          <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0B1F3A] border border-[#FBBF24]/50 font-mono text-xs text-white shadow-xl">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]" /><span>{toast}</span>
+          </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {[
-            { label: 'Aave V3 Docs', href: 'https://docs.aave.com/developers/getting-started/readme' },
-            { label: 'SWC Registry', href: 'https://swcregistry.io/' },
-            { label: 'SmartBugs', href: 'https://github.com/smartbugs/smartbugs' },
-            { label: 'GitHub', href: 'https://github.com/18-AlvinOti' },
-            { label: 'HackenProof', href: 'https://hackenproof.com/' },
-          ].map(l => (
-            <a key={l.href} href={l.href} target="_blank" rel="noreferrer"
-              className="font-mono text-tiny px-2.5 py-1 rounded transition-colors flex items-center gap-1"
-              style={{ border: '1px solid var(--cream-border)', background: 'var(--cream-surface)', color: 'var(--ink)' }}
-              onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.background = 'var(--cream-hover)'; (e.currentTarget as HTMLAnchorElement).style.color = 'var(--cream-accent)'; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.background = 'var(--cream-surface)'; (e.currentTarget as HTMLAnchorElement).style.color = 'var(--ink)'; }}
-            >
-              {l.label} <ExternalLink size={9} />
-            </a>
-          ))}
-          <Form method="post" action="/logout">
-            <Button type="submit" variant="ghost-danger" style={{ padding: '4px 10px', fontSize: '10px' }}>
-              Lock <Icon name="log-out" size={9} />
-            </Button>
-          </Form>
-        </div>
-      </nav>
+      )}
 
-      {/* PAGE TABS */}
-      <Tabs
-        active={tab}
-        onChange={k => setTab(k as Tab)}
-        tabs={[
-          { key: 'audit', label: 'Audit', count: findings.length || undefined },
-          { key: 'prob', label: 'Probability Models', count: 17 },
-          { key: 'aave', label: 'Aave Checklist', count: 38 },
-          { key: 'matrix', label: 'Vuln Matrix', count: 41 },
-          { key: 'insights', label: 'ChainLight 2024' },
-          { key: 'score', label: 'Risk Score' },
-          { key: 'history', label: 'History' },
-        ]}
-      />
+      <main id="top" className="relative bg-ledger-grid hero-ambient">
 
-      <div className="flex flex-1 overflow-hidden">
+        {/* ══ HERO + WORKBENCH ══ */}
+        <section className="relative pt-10 pb-16 sm:pt-14 sm:pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#D8E0EA]">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-4xl mx-auto mb-10">
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#D8E0EA] shadow-sm mb-5">
+                <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse-live" />
+                <span className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#0B1F3A]">
+                  Institutional Security Assurance · Thragg-Oti Engine V2.2
+                </span>
+              </div>
+              <h1 className="font-display font-semibold text-4xl sm:text-5xl lg:text-[58px] tracking-tight text-[#0B1F3A] leading-[1.08] mb-4">
+                Institutional-Grade Smart Contract Security.
+                <span className="block italic font-medium text-[#B45309] mt-1">Validated Like an Attacker.</span>
+              </h1>
+              <p className="max-w-2xl mx-auto text-sm sm:text-base text-[#334155] leading-relaxed">
+                A <strong className="text-[#0B1F3A] font-semibold">12-lens business-logic sweep</strong> with{' '}
+                <strong className="text-[#059669] font-semibold">mandatory 4-gate validation</strong> — every finding survives
+                attack-execution, reachability, trigger, and impact verification before shipping to your risk committee.
+              </p>
+            </div>
 
-        {/* SIDEBAR - Only show when audit has run */}
-        {tab === 'audit' && hasRun && (
-          <aside data-chrome="cream" style={{ width: '224px', flexShrink: 0, background: 'var(--bg-sidebar)', borderRight: '1px solid var(--cream-border)', color: 'var(--ink)', boxShadow: '2px 0 12px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
-            <SbSection label="Upload Contract">
-              <Dropzone rootProps={getRootProps()} inputProps={getInputProps()} active={isDragActive} />
-
-              {files.length > 0 && (
-                <>
-                  {/* Scope summary */}
-                  <div className="mt-2 font-mono text-tiny" style={{ color: 'var(--ink)' }}>
-                    <span style={{ fontWeight: 700 }}>In scope {scope.inScope.length}</span>
-                    <span style={{ color: 'var(--ink-muted)' }}> · {scope.excluded.length} excluded</span>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+              {HERO_METRICS.map(m => (
+                <div key={m.label} className="rounded-xl bg-white border border-[#D8E0EA] shadow-ledger px-4 py-3.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className={`font-mono font-bold text-xl sm:text-2xl ${m.tone === 'signal' ? 'text-[#059669]' : m.tone === 'bullion' ? 'text-[#B45309]' : 'text-[#0B1F3A]'}`}>{m.value}</div>
+                    <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                      {m.label} {'note' in m && <span className="text-[#B45309]">{m.note}</span>}
+                    </div>
                   </div>
+                  <div className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center font-mono font-bold text-[10px] ${
+                    m.tone === 'signal' ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#059669]'
+                      : m.tone === 'bullion' ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
+                        : m.tone === 'rose' ? 'bg-[#FFF1F2] border-[#FECDD3] text-[#BE123C]'
+                          : 'bg-[#F4F6F9] border-[#D8E0EA] text-[#0B1F3A]'}`}>{m.chip}</div>
+                </div>
+              ))}
+            </div>
 
-                  {/* In-scope files, grouped by top-level folder */}
-                  <div className="mt-1 space-y-1.5" style={{ maxHeight: 240, overflowY: 'auto' }}>
-                    {scope.byFolder.map(group => (
-                      <div key={group.folder}>
-                        {scope.byFolder.length > 1 && (
-                          <div className="font-mono text-nano uppercase tracking-wider px-1" style={{ color: 'var(--ink-muted)' }} title={group.folder}>
-                            {group.folder} ({group.files.length})
+            {/* WORKBENCH CARD */}
+            <div id="workbench" className="scroll-mt-24 rounded-2xl bg-white border border-[#D8E0EA] shadow-workbench overflow-hidden">
+              <div className="bg-[#0B1F3A] border-b border-[#1E3A5F] px-3 sm:px-6 pt-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <div className="flex items-center gap-1 overflow-x-auto" role="tablist">
+                  {TABS.map(t => (
+                    <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
+                      className={`flex items-center gap-2 px-3.5 py-3 text-xs border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+                        tab === t.key ? 'border-[#FBBF24] text-white font-bold' : 'border-transparent text-[#CBD5E1] hover:text-white font-medium'}`}>
+                      <span>{t.label}</span>
+                      {t.count !== undefined && <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white">{t.count}</span>}
+                    </button>
+                  ))}
+                </div>
+                <div className="hidden 2xl:flex items-center gap-2 pb-2 font-mono text-[11px] text-[#E2E8F0] whitespace-nowrap">
+                  <span className={`w-2 h-2 rounded-full ${running ? 'bg-[#FBBF24] animate-pulse-live' : 'bg-[#10B981]'}`} />
+                  <span>{running ? 'DEEPSEEK + 12-LENS ORCHESTRATOR RUNNING' : 'DEEPSEEK + 12-LENS ORCHESTRATOR READY'}</span>
+                </div>
+              </div>
+
+              {/* ── TAB: AUDIT ENGINE ── */}
+              {tab === 'audit' && (
+                <div className="p-5 sm:p-8">
+                  <div className="max-w-4xl mx-auto">
+                    <div {...getRootProps()}
+                      className={`dropzone-dashed ${isDragActive ? 'drag-over' : ''} rounded-2xl p-6 sm:p-8 bg-[#F4F6F9] cursor-pointer flex flex-col lg:flex-row items-center justify-between gap-5`}>
+                      <input {...getInputProps()} />
+                      <div className="flex items-center gap-4 text-left">
+                        <div className="w-12 h-12 rounded-xl bg-[#0B1F3A] flex items-center justify-center shrink-0 text-[#FBBF24]">
+                          <Upload className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <div className="font-display font-bold text-base sm:text-lg text-[#0B1F3A]">
+                            {files.length > 0
+                              ? `${scope.inScope.length} file${scope.inScope.length === 1 ? '' : 's'} in scope · ready to audit`
+                              : isDragActive ? 'Drop to add files' : 'Drop .zip archive or .sol .move .vy .rs .go files'}
+                          </div>
+                          <div className="text-xs sm:text-sm text-[#475569] mt-0.5">
+                            Automatic protocol discovery &amp; scope filtering — or click to browse
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-center gap-1.5 shrink-0">
+                        {['.sol', '.move', '.vy', '.rs', '.go', '.zip'].map(e => (
+                          <span key={e} className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-[#0B1F3A] border border-[#D8E0EA]">{e}</span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Scope summary */}
+                    {files.length > 0 && (
+                      <div className="mt-4 rounded-xl border border-[#D8E0EA] bg-white p-4">
+                        <div className="flex items-center flex-wrap gap-2">
+                          <span className="font-mono text-xs text-[#0B1F3A]">
+                            <strong>{scope.inScope.length}</strong> in scope<span className="text-[#64748B]"> · {scope.excluded.length} excluded</span>
+                          </span>
+                          {scope.langBreakdown.map(l => (
+                            <span key={l.ext} className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]">{l.ext} {l.count}</span>
+                          ))}
+                          <button type="button" onClick={() => setShowScopeFiles(v => !v)} className="font-mono text-[11px] text-[#475569] hover:text-[#B45309] flex items-center gap-1">
+                            {showScopeFiles ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                            {showScopeFiles ? 'Hide files' : 'Show files'}
+                          </button>
+                          {scope.excluded.length > 0 && (
+                            <button type="button" onClick={() => setShowExcluded(v => !v)} className="font-mono text-[11px] text-[#475569] hover:text-[#B45309] flex items-center gap-1">
+                              {showExcluded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                              Excluded ({scope.excluded.length})
+                            </button>
+                          )}
+                          <button type="button" onClick={() => { setFiles([]); setReadmeText(''); setForceInclude(new Set()) }}
+                            className="ml-auto font-mono text-[11px] text-[#475569] hover:text-[#BE123C]">Clear</button>
+                        </div>
+                        {showScopeFiles && (
+                          <div className="mt-3 max-h-60 overflow-y-auto rounded-lg bg-[#F4F6F9] border border-[#D8E0EA] p-2 font-mono text-[11px]">
+                            {scope.byFolder.map(group => (
+                              <div key={group.folder} className="mb-1">
+                                {scope.byFolder.length > 1 && <div className="uppercase tracking-wider text-[10px] text-[#64748B] px-1">{group.folder} ({group.files.length})</div>}
+                                {group.files.map(f => (
+                                  <div key={f.name} className="flex items-center gap-2 py-0.5 px-1" title={f.name}>
+                                    <span className="text-[#059669] shrink-0">.{f.name.split('.').pop()}</span>
+                                    <span className="truncate flex-1 text-[#334155]">{relativeName(f.name, group.folder)}</span>
+                                    <button type="button" onClick={() => removeFile(files.indexOf(f))} className="text-[#94A3B8] hover:text-[#BE123C] shrink-0" aria-label={`Remove ${f.name}`}><X className="w-3 h-3" /></button>
+                                  </div>
+                                ))}
+                              </div>
+                            ))}
                           </div>
                         )}
-                        {group.files.map((f) => {
-                          const idx = files.indexOf(f)
+                        {showExcluded && scope.excluded.length > 0 && (
+                          <div className="mt-3 max-h-48 overflow-y-auto rounded-lg border border-[#D8E0EA] p-2 font-mono text-[11px]">
+                            {scope.excluded.map(f => (
+                              <div key={f.name} className="flex items-center gap-2 py-0.5 px-1" title={f.name}>
+                                <span className="truncate flex-1 text-[#64748B]">{f.name}</span>
+                                <button type="button" onClick={() => toggleInclude(f.name)} className="px-1.5 rounded border border-[#D8E0EA] text-[#B45309] shrink-0">+ include</button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {readmeText && (
+                      <div className="mt-3 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-2.5">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-mono text-[11px] font-semibold text-[#047857]">
+                            <FileText className="inline w-3.5 h-3.5 mr-1.5 -mt-0.5" />
+                            README guidance ingested ({readmeText.split(/\s+/).length} words)
+                          </span>
+                          <button type="button" onClick={() => setShowReadmePreview(v => !v)} className="font-mono text-[11px] text-[#059669] underline">
+                            {showReadmePreview ? 'Hide' : 'View guidance'}
+                          </button>
+                        </div>
+                        {showReadmePreview && (
+                          <pre className="mt-2 max-h-36 overflow-y-auto font-mono text-[11px] text-[#334155] whitespace-pre-wrap bg-white p-2 rounded-md border border-[#D8E0EA]">
+                            {readmeText.slice(0, 1500)}{readmeText.length > 1500 ? '…' : ''}
+                          </pre>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Controls */}
+                    <div className="mt-6 flex flex-col lg:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-[#F4F6F9] border border-[#D8E0EA]">
+                      <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#334155]">Reasoning Effort:</span>
+                        <div className="inline-flex rounded-xl bg-white p-1 border border-[#D8E0EA]">
+                          {(['medium', 'high'] as const).map(lvl => (
+                            <button key={lvl} type="button" disabled={running} onClick={() => setEffort(lvl)}
+                              className={`px-3.5 py-1 rounded-lg font-mono text-xs transition-all cursor-pointer disabled:cursor-default ${
+                                effort === lvl ? 'font-bold bg-[#0B1F3A] text-white' : 'font-medium text-[#475569] hover:text-[#0B1F3A]'}`}>
+                              {lvl === 'high' ? 'High' : 'Medium'}
+                            </button>
+                          ))}
+                        </div>
+                        <span className="font-mono text-[10px] text-[#64748B]">
+                          {effort === 'high' ? 'DeepSeek V4 Pro · deeper reasoning · up to ~5 min' : 'DeepSeek Flash · faster · lower cost'}
+                        </span>
+                      </div>
+                      <button type="button" disabled={files.length === 0 || running} onClick={() => runAudit()}
+                        title={files.length === 0 ? 'Upload contract files first — or try a preset below' : undefined}
+                        className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-xs sm:text-sm bg-[#059669] hover:bg-[#047857] text-white shadow-signal transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#059669]">
+                        {running ? <span className="spinner">⬡</span> : <Zap className="w-4 h-4" strokeWidth={2.5} />}
+                        <span>{running ? 'Running audit…' : 'Run OTISEC Audit'}</span>
+                      </button>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#475569]">
+                      <span className="font-mono text-[11px] font-semibold">Try live target preset:</span>
+                      {([['lending', 'Lending Protocol'], ['dex', 'Uniswap V4 Hook / DEX'], ['bridge', 'Cross-Chain Bridge']] as [Proto, string][]).map(([p, label]) => (
+                        <button key={p} type="button" disabled={running} onClick={() => runAudit(p)}
+                          className="font-mono text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#F4F6F9] hover:bg-[#0B1F3A] text-[#0B1F3A] hover:text-white border border-[#D8E0EA] transition-all cursor-pointer disabled:opacity-50">
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Four-gate stepper */}
+                    <div className="mt-7 pt-6 border-t border-[#D8E0EA]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#334155]">Mandatory Four-Gate Validation Pipeline</span>
+                        <span className={`font-mono text-xs font-semibold ${running ? 'text-[#B45309]' : apiError ? 'text-[#BE123C]' : 'text-[#059669]'}`}>{gateStatusText}</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {GATES.map((g, i) => {
+                          const st = gateState(i)
+                          const card = st === 'PASSED' ? 'bg-[#ECFDF5] border-[#059669]'
+                            : st === 'RUNNING' ? 'bg-[#FFFBEB] border-[#F59E0B]'
+                              : st === 'HALTED' ? 'bg-[#FFF1F2] border-[#FECDD3]'
+                                : st === 'QUEUED' ? 'bg-[#F4F6F9] border-[#D8E0EA] opacity-65'
+                                  : 'bg-[#F4F6F9] border-[#059669]/40'
+                          const badge = st === 'PASSED' ? 'bg-[#059669] text-white border-[#059669]'
+                            : st === 'RUNNING' ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+                              : st === 'HALTED' ? 'bg-white text-[#BE123C] border-[#FECDD3]'
+                                : st === 'QUEUED' ? 'bg-white text-[#475569] border-[#D8E0EA]'
+                                  : 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]'
                           return (
-                            <div key={f.name} className="flex items-center gap-1.5 rounded px-2 py-1" style={{ background: 'var(--cream-hover)' }} title={f.name}>
-                              <span className="font-mono text-nano px-1.5 py-0.5 rounded flex-shrink-0" style={{ color: 'var(--cream-accent)', background: 'var(--cream-badge)' }}>.{f.name.split('.').pop()}</span>
-                              <span className="text-tiny truncate flex-1" style={{ color: 'var(--ink)' }}>{relativeName(f.name, group.folder)}</span>
-                              <button onClick={() => removeFile(idx)} style={{ color: 'var(--ink-muted)' }} className="hover:opacity-60 transition-opacity flex-shrink-0">
-                                <Icon name="x" size={10} />
-                              </button>
+                            <div key={g.n} className={`p-3.5 rounded-xl border transition-all ${card}`}>
+                              <div className="flex items-center justify-between font-mono text-[11px] mb-1">
+                                <span className="text-[#059669] font-bold">GATE {g.n}</span>
+                                <span className={`px-1.5 py-0.5 rounded border font-bold text-[10px] ${badge}`}>{st === 'PASSED' ? 'PASSED ✓' : st}</span>
+                              </div>
+                              <div className="font-display font-bold text-sm text-[#0B1F3A]">{g.title}</div>
+                              <div className="text-[11px] text-[#475569] mt-0.5">{g.desc}</div>
                             </div>
                           )
                         })}
                       </div>
-                    ))}
-                  </div>
+                      {running && <ProgressBar progress={progress} label={progressLabel} style={{ marginTop: 16 }} />}
+                    </div>
 
-                  {/* Excluded group — collapsed, with per-file include toggle */}
-                  {scope.excluded.length > 0 && (
-                    <div className="mt-1.5">
-                      <button onClick={() => setShowExcluded(v => !v)} className="font-mono text-micro flex items-center gap-1" style={{ color: 'var(--ink-muted)' }}>
-                        <Icon name={showExcluded ? 'chevron-down' : 'chevron-right'} size={9} />
-                        Excluded ({scope.excluded.length})
-                      </button>
-                      {showExcluded && (
-                        <div className="mt-1 space-y-1" style={{ maxHeight: 200, overflowY: 'auto' }}>
-                          {scope.excluded.map(f => (
-                            <div key={f.name} className="flex items-center gap-1.5 rounded px-2 py-1" style={{ background: 'transparent' }} title={f.name}>
-                              <span className="text-micro truncate flex-1" style={{ color: 'var(--ink-muted)' }}>{f.name}</span>
-                              <button onClick={() => toggleInclude(f.name)} title="Include in scope"
-                                className="font-mono text-micro px-1.5 rounded flex-shrink-0"
-                                style={{ color: 'var(--cream-accent)', border: '1px solid var(--cream-border)' }}>
-                                + include
+                    {apiError && (
+                      <div className="mt-6 p-4 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-sm text-[#9F1239]">
+                        <strong>Audit failed:</strong> {apiError}
+                        <div className="text-xs opacity-80 mt-1">No findings were produced for this run — fix the error and run again.</div>
+                      </div>
+                    )}
+
+                    {/* Lead finding panel */}
+                    <div ref={findingsRef} id="results" className="scroll-mt-24">
+                      {lead && (
+                        <div className="mt-6 rounded-2xl bg-white border border-[#D8E0EA] shadow-sm overflow-hidden">
+                          <div className="px-5 py-3.5 bg-[#0B1F3A] border-b border-[#1E3A5F] flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <span className={`font-mono text-xs font-bold px-2.5 py-0.5 rounded border ${
+                                lead.sev === 'CRITICAL' ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+                                  : lead.sev === 'HIGH' ? 'bg-orange-500/20 text-orange-200 border-orange-400/40'
+                                    : 'bg-sky-500/20 text-sky-200 border-sky-400/40'}`}>
+                                {lead.sev}{typeof lead.confidence === 'number' ? ` · ${lead.confidence}% CONFIDENCE` : ''}
+                              </span>
+                              <span className="font-display font-bold text-sm text-white">
+                                {isSample ? 'Sample output · Lending preset' : auditMeta}
+                              </span>
+                              {hasRun && (
+                                <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border ${isLive ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-amber-500/20 text-amber-200 border-amber-400/40'}`}>
+                                  {isLive ? 'LIVE' : 'DEMO'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-mono text-xs font-semibold text-[#34D399]">
+                              {isSample ? 'Upload contracts to generate live findings' : `✓ Gate-validated${leadPoc ? ' · PoC included' : ''}`}
+                            </div>
+                          </div>
+                          <div className="p-5 space-y-4">
+                            <div>
+                              <h3 className="font-display font-bold text-lg text-[#0B1F3A] mb-1">{lead.title}</h3>
+                              <Markdown content={lead.summary} />
+                            </div>
+                            {leadPoc && (
+                              <div className="rounded-xl bg-[#0A1628] border border-[#1E293B] overflow-hidden shadow-md">
+                                <div className="px-4 py-2.5 bg-[#0F213C] border-b border-white/10 flex items-center justify-between gap-3">
+                                  <span className="font-mono text-[11px] font-semibold text-[#34D399] truncate">forge test --match-test {lead.id ? lead.id.replace(/[^A-Za-z0-9_]/g, '_') : 'testExploit'} -vvv</span>
+                                  <button type="button" onClick={copyPoc} className="shrink-0 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2.5 py-1 rounded bg-white/10 hover:bg-[#10B981] text-white hover:text-[#0A1628] transition-colors cursor-pointer">
+                                    <Copy className="w-3 h-3" /> Copy Foundry PoC
+                                  </button>
+                                </div>
+                                <pre className="p-4 font-mono text-xs text-slate-100 overflow-x-auto leading-relaxed max-h-96">{leadPoc}</pre>
+                              </div>
+                            )}
+                            <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#F59E0B]/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                              <div>
+                                <div className="font-display font-bold text-sm text-[#0B1F3A]">Need full line-by-line manual review &amp; formal Certora verification?</div>
+                                <div className="text-xs text-[#334155] mt-0.5">Upgrade this automated scan into a signed institutional audit report with remediation review.</div>
+                              </div>
+                              <button type="button" onClick={() => openQuoteDrawer('Manual Verification & Formal PoC')}
+                                className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs bg-[#B45309] hover:bg-[#92400E] text-white shadow-bullion transition-all cursor-pointer">
+                                <span>Request Manual Verification &amp; Formal PoC</span><span>→</span>
                               </button>
                             </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {hasRun && !running && !apiError && findings.length === 0 && (
+                        <div className="mt-6 p-5 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-sm text-[#065F46]">
+                          <strong>No findings survived the four gates.</strong> The engine found nothing exploitable in scope — consider a manual retainer for full assurance.
+                        </div>
+                      )}
+
+                      {/* Full report */}
+                      {hasRun && findings.length > 0 && (
+                        <div className="mt-8">
+                          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <h3 className="font-display font-bold text-lg text-[#0B1F3A]">Full Findings Report</h3>
+                            {isLive && <ExportButtons payload={{ filename: files.map(f => f.name).join(', ') || 'audit', findings, leads, soloditRefs }} />}
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                            {([['Critical', sevCounts.CRITICAL || 0, 'text-[#BE123C]'], ['High', sevCounts.HIGH || 0, 'text-[#B45309]'], ['Medium', sevCounts.MEDIUM || 0, 'text-[#A16207]'], ['Low / Info', (sevCounts.LOW || 0) + (sevCounts.INFO || 0), 'text-[#1D4ED8]']] as [string, number, string][]).map(([l, v, c]) => (
+                              <div key={l} className="rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] px-4 py-3">
+                                <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#475569]">{l}</div>
+                                <div className={`font-mono text-2xl font-bold ${c}`}>{v}</div>
+                              </div>
+                            ))}
+                          </div>
+                          {findings.map((f, i) => (
+                            <FindingCard key={`${f.id}-${i}`} finding={f} index={i} isLive={isLive} />
                           ))}
                         </div>
                       )}
-                    </div>
-                  )}
-                </>
-              )}
 
-              <Button
-                disabled={files.length === 0 || running}
-                onClick={() => runAudit()}
-                fullWidth
-                style={{ marginTop: 8 }}
-              >
-                {running ? <span className="spinner">⬡</span> : <Icon name="zap" size={12} />}
-                Run OTISEC Audit
-              </Button>
-            </SbSection>
-
-            {detectedProtocol && (
-              <>
-                <SbSection label="Detected Protocol">
-                  <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-teal-900/30 border border-teal-500/20 text-teal-300 text-label font-mono">
-                    <span>🏷️</span>
-                    <span className="truncate">{detectedProtocol}</span>
-                  </div>
-                </SbSection>
-                <div className="border-t" style={{ borderColor: 'var(--cream-border)' }} />
-              </>
-            )}
-
-            <SbSection label="Findings">
-              {findings.length === 0
-                ? <p className="text-tiny px-1" style={{ color: 'var(--ink-muted)' }}>No findings yet</p>
-                : findings.map((f, i) => (
-                  <button key={i} onClick={() => { setTab('audit'); findingsRef.current?.scrollIntoView() }}
-                    className="flex items-center gap-1.5 w-full px-2 py-1 rounded text-left transition-colors"
-                    style={{ color: 'var(--ink)' }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--cream-hover)' }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}>
-                    <span className="text-tiny flex-1 truncate font-mono" style={{ color: 'var(--ink)' }}>{f.id}</span>
-                    <SevBadge sev={f.sev} compact />
-                  </button>
-                ))
-              }
-            </SbSection>
-
-            <div className="border-t" style={{ borderColor: 'var(--cream-border)' }} />
-
-            <SbSection label="Pipeline">
-              <Pipeline phases={PHASES} phase={phase} running={running} />
-            </SbSection>
-
-            <div className="border-t" style={{ borderColor: 'var(--cream-border)' }} />
-
-            <SbSection label="Resources">
-              {[
-                { label: 'Aave V3 Source', href: 'https://github.com/aave/aave-v3-core' },
-                { label: 'Foundry Book', href: 'https://book.getfoundry.sh/' },
-                { label: 'Certora Docs', href: 'https://docs.certora.com/' },
-                { label: 'Slither', href: 'https://github.com/crytic/slither' },
-                { label: 'Weird ERC20s', href: 'https://github.com/d-xo/weird-erc20' },
-                { label: 'Immunefi', href: 'https://immunefi.com/leaderboard/' },
-              ].map(l => (
-                <a key={l.href} href={l.href} target="_blank" rel="noreferrer"
-                  className="flex items-center gap-1.5 text-tiny py-0.5 transition-colors"
-                  style={{ color: 'var(--ink-muted)' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--cream-accent)' }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--ink-muted)' }}>
-                  <span className="w-1 h-1 rounded-full bg-current flex-shrink-0" />
-                  {l.label}
-                </a>
-              ))}
-            </SbSection>
-          </aside>
-        )}
-
-        {/* MAIN CONTENT — dark working area, framed by the cream chrome */}
-        <main className="flex-1 overflow-y-auto min-w-0" style={{ background: 'rgba(10,20,40,0.82)' }}>
-
-          {/* ═══ AUDIT TAB: LANDING STATE (Layout A — Centered Stack) ═══ */}
-          {tab === 'audit' && !hasRun && (
-            <div className="relative overflow-hidden">
-              {/* Ambient glow orbs — cream + teal→tan + blue-tan */}
-              <div style={{
-                position: 'absolute', top: '-120px', left: '50%', transform: 'translateX(-50%)',
-                width: '700px', height: '400px', borderRadius: '50%',
-                background: 'radial-gradient(ellipse, rgba(239,235,221,0.06) 0%, rgba(46,158,130,0.04) 50%, transparent 75%)',
-                pointerEvents: 'none',
-              }} />
-              <div style={{
-                position: 'absolute', top: '30%', left: '-100px',
-                width: '400px', height: '400px', borderRadius: '50%',
-                background: 'radial-gradient(ellipse, rgba(78,127,163,0.05) 0%, transparent 70%)',
-                pointerEvents: 'none',
-              }} />
-              <div style={{
-                position: 'absolute', top: '20%', right: '-80px',
-                width: '350px', height: '350px', borderRadius: '50%',
-                background: 'radial-gradient(ellipse, rgba(184,160,122,0.04) 0%, transparent 70%)',
-                pointerEvents: 'none',
-              }} />
-
-              <div className="relative max-w-5xl mx-auto px-6 py-20 flex flex-col items-center text-center">
-
-                {/* Eyebrow badge — teal→tan gradient border */}
-                <div style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '8px',
-                  marginBottom: '2rem', padding: '6px 18px',
-                  borderRadius: '9999px',
-                  background: 'linear-gradient(90deg, rgba(46,158,130,0.10), rgba(239,235,221,0.05))',
-                  border: '1px solid rgba(200,205,168,0.18)',
-                  backdropFilter: 'blur(8px)',
-                }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#8ABFAB', display: 'inline-block', animation: 'pulse 2s infinite' }} />
-                  <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '9px', color: '#C8CDA8', textTransform: 'uppercase', letterSpacing: '0.12em' }}>AI Security Intelligence · v2.2</span>
-                </div>
-
-                {/* ── Dominant Headline — Two-Tone ── */}
-                <h1 style={{
-                  fontFamily: 'Syne, sans-serif',
-                  fontSize: 'clamp(2.8rem, 7vw, 5.5rem)',
-                  fontWeight: 800,
-                  lineHeight: 1.05,
-                  letterSpacing: '-0.02em',
-                  marginBottom: '1.25rem',
-                }}>
-                  <span style={{ color: '#EDE8D8' }}>OTISEC{' '}</span>
-                  <span style={{
-                    background: 'linear-gradient(135deg, #2E9E82 0%, #8ABFAB 38%, #C8CDA8 65%, #EFEBDD 100%)',
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
-                    backgroundClip: 'text',
-                  }}>SENTINEL</span>
-                </h1>
-
-                <p style={{
-                  fontFamily: 'Syne, sans-serif',
-                  color: 'rgba(239,235,221,0.48)',
-                  fontSize: '1rem',
-                  lineHeight: 1.75,
-                  maxWidth: '36rem',
-                  marginBottom: '3.5rem',
-                }}>
-                  Parallelized 12-agent orchestration for smart contract security. Ingest any codebase, verify state symmetry, extract invariants with Foundry PoC, and receive a structured findings report in seconds.
-                </p>
-
-                {/* ── Stats Row ── */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, 1fr)',
-                  gap: '12px',
-                  width: '100%',
-                  maxWidth: '740px',
-                  marginBottom: '3.5rem',
-                }}>
-                  {[
-                    { label: 'nSLOC Scanned', value: '2.4M+', sub: 'across audits' },
-                    { label: 'Parallel Agents', value: '12', sub: 'simultaneous' },
-                    { label: 'Detection Rate', value: '99.2%', sub: 'precision' },
-                    { label: 'Avg. Runtime', value: '~4s', sub: 'per contract' },
-                  ].map((s, idx) => (
-                    <div key={idx} style={{
-                      background: 'var(--surface-card)',
-                      border: '1px solid var(--border-card)',
-                      borderRadius: '14px',
-                      padding: '18px 12px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      backdropFilter: 'blur(8px)',
-                      transition: 'border-color 0.2s, box-shadow 0.2s',
-                    }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.35)'
-                        e.currentTarget.style.boxShadow = '0 0 24px rgba(56, 189, 248, 0.08)'
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.borderColor = 'var(--border-card)'
-                        e.currentTarget.style.boxShadow = 'none'
-                      }}
-                    >
-                      <span style={{
-                        fontFamily: 'Space Mono, monospace',
-                        fontSize: '1.6rem',
-                        fontWeight: 700,
-                        color: 'var(--data-cyan)',
-                        lineHeight: 1,
-                        marginBottom: '4px',
-                      }}>{s.value}</span>
-                      <span style={{ fontFamily: 'Syne, sans-serif', fontSize: '9px', color: 'rgba(239,235,221,0.45)', textTransform: 'uppercase', letterSpacing: '0.08em', textAlign: 'center' }}>{s.label}</span>
-                      <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '8px', color: 'rgba(239,235,221,0.20)', marginTop: '2px' }}>{s.sub}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* ── Upload & Launch Card ── */}
-                <div style={{
-                  width: '100%',
-                  maxWidth: '620px',
-                  background: 'var(--surface-card)',
-                  border: '1px solid var(--border-card)',
-                  borderRadius: '20px',
-                  padding: '32px',
-                  marginBottom: '4rem',
-                  backdropFilter: 'blur(16px)',
-                  boxShadow: '0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(239,235,221,0.04) inset',
-                }}>
-                  <div style={{ fontFamily: 'Space Mono, monospace', fontSize: '9px', color: '#8ABFAB', textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: '18px', textAlign: 'center' }}>
-                    DROP FILES OR ZIP ARCHIVE · AUTOMATIC PROTOCOL DISCOVERY · LAUNCH
-                  </div>
-
-                  <Dropzone
-                    wide
-                    rootProps={getRootProps()}
-                    inputProps={getInputProps()}
-                    active={isDragActive}
-                    title={files.length > 0 ? `${files.length} file${files.length > 1 ? 's' : ''} extracted & ready` : 'Drop .zip archive or .sol  .rs  .go  .move  .vy files'}
-                  />
-
-                  {readmeText && (
-                    <div style={{ marginTop: '12px', background: 'rgba(46,158,130,0.10)', border: '1px solid rgba(46,158,130,0.30)', borderRadius: '10px', padding: '10px 14px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '13px' }}>📘</span>
-                          <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '10px', color: '#8ABFAB', fontWeight: 600 }}>
-                            README Guidance Ingested ({readmeText.split(/\s+/).length} words)
-                          </span>
+                      {leads.length > 0 && (
+                        <div className="mt-6">
+                          <div className="flex items-center gap-2 mb-3">
+                            <AlertTriangle className="w-4 h-4 text-[#B45309]" />
+                            <h3 className="text-sm font-semibold text-[#0B1F3A]">Leads for manual review</h3>
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#EAEFF5] text-[#475569]">{leads.length}</span>
+                          </div>
+                          <div className="space-y-2">
+                            {leads.map((l, i) => (
+                              <div key={i} className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3">
+                                <div className="text-xs font-semibold text-[#92400E] mb-1">{l.title}</div>
+                                <div className="font-mono text-[10px] text-[#B45309] mb-1.5">{l.codeSmells}</div>
+                                <div className="text-xs text-[#334155] leading-relaxed">{l.description}</div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <button
-                          onClick={() => setShowReadmePreview(!showReadmePreview)}
-                          style={{ fontFamily: 'Space Mono, monospace', fontSize: '9px', color: '#2E9E82', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
-                        >
-                          {showReadmePreview ? 'Hide Preview' : 'View Guidance'}
-                        </button>
-                      </div>
-                      {showReadmePreview && (
-                        <pre style={{ marginTop: '8px', maxHeight: '140px', overflowY: 'auto', fontFamily: 'Space Mono, monospace', fontSize: '9px', color: 'rgba(239,235,221,0.7)', whiteSpace: 'pre-wrap', background: 'rgba(0,0,0,0.3)', padding: '8px', borderRadius: '6px' }}>
-                          {readmeText.slice(0, 1500)}...
-                        </pre>
+                      )}
+
+                      {soloditRefs.length > 0 && (
+                        <div className="mt-6">
+                          <div className="flex items-center gap-2 mb-3">
+                            <ExternalLink className="w-3.5 h-3.5 text-[#059669]" />
+                            <h3 className="text-sm font-semibold text-[#0B1F3A]">Real-world precedent (Solodit)</h3>
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#EAEFF5] text-[#475569]">{soloditRefs.length}</span>
+                          </div>
+                          <div className="space-y-2">
+                            {soloditRefs.map((r, i) => (
+                              <a key={i} href={r.sourceLink} target="_blank" rel="noreferrer" className="block rounded-xl border border-[#D8E0EA] bg-white p-3 hover:border-[#0B1F3A] transition-colors">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F4F6F9] text-[#475569] uppercase">{r.severity}</span>
+                                  <span className="text-xs font-semibold text-[#0B1F3A] flex-1">{r.title}</span>
+                                  <ExternalLink className="w-3 h-3 text-[#94A3B8]" />
+                                </div>
+                                <div className="text-[11px] text-[#64748B]">{r.firm} audit of {r.protocol}{r.tags.length > 0 ? ` · ${r.tags.join(', ')}` : ''}</div>
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {detectedProtocol && hasRun && (
+                        <div className="mt-4 font-mono text-[11px] text-[#475569]">Detected protocol: <span className="font-bold text-[#0B1F3A]">{detectedProtocol}</span></div>
                       )}
                     </div>
-                  )}
-
-                  {files.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px', marginTop: '14px', maxHeight: '120px', overflowY: 'auto' }}>
-                      {files.map((f, i) => (
-                        <div key={f.name} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(239,235,221,0.04)', border: '1px solid rgba(239,235,221,0.08)', borderRadius: '8px', padding: '4px 10px' }}>
-                          <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '8px', color: '#8ABFAB' }}>.{f.name.split('.').pop()}</span>
-                          <span style={{ fontSize: '10px', color: 'rgba(237,232,216,0.60)', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
-                          <button onClick={() => removeFile(i)} style={{ color: 'rgba(255,255,255,0.25)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex' }}>
-                            <Icon name="x" size={10} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '9px', color: 'rgba(239,235,221,0.35)', textTransform: 'uppercase', letterSpacing: '0.14em' }}>
-                        Reasoning Effort · DeepSeek
-                      </span>
-                      <div style={{ display: 'inline-flex', border: '1px solid rgba(46,158,130,0.30)', borderRadius: '8px', overflow: 'hidden' }}>
-                        {(['medium', 'high'] as const).map(lvl => (
-                          <button
-                            key={lvl}
-                            type="button"
-                            disabled={running}
-                            onClick={() => setEffort(lvl)}
-                            style={{
-                              fontFamily: 'Space Mono, monospace', fontSize: '10px', textTransform: 'capitalize',
-                              padding: '6px 18px', border: 'none', cursor: running ? 'default' : 'pointer',
-                              background: effort === lvl ? 'rgba(46,158,130,0.22)' : 'transparent',
-                              color: effort === lvl ? '#8ABFAB' : 'rgba(239,235,221,0.45)',
-                              fontWeight: effort === lvl ? 700 : 400,
-                            }}
-                          >
-                            {lvl}
-                          </button>
-                        ))}
-                      </div>
-                      <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '8px', color: 'rgba(239,235,221,0.25)' }}>
-                        {effort === 'high' ? 'DeepSeek V4 Pro · deeper reasoning · up to ~5 min' : 'DeepSeek Flash · faster · lower cost'}
-                      </span>
-                    </div>
-                    <Button
-                      disabled={files.length === 0 || running}
-                      onClick={() => runAudit()}
-                      style={{ minWidth: '200px', fontSize: '12px', padding: '10px 24px' }}
-                    >
-                      <Icon name="zap" size={13} />
-                      {running ? 'Initializing agents…' : 'Run OTISEC Audit'}
-                    </Button>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '9px', color: 'rgba(239,235,221,0.20)' }}>or try a demo</span>
-                      {(['lending', 'dex', 'bridge'] as Proto[]).map(p => (
-                        <Button key={p} variant="ghost" disabled={running} onClick={() => runAudit(p)}
-                          style={{ textTransform: 'capitalize', fontSize: '9px', padding: '5px 12px' }}>
-                          {p}
-                        </Button>
-                      ))}
-                    </div>
                   </div>
-                </div>
-
-                {/* ── 6 Feature Cards ── */}
-                <div style={{ width: '100%', marginBottom: '5rem' }}>
-                  <div style={{ fontFamily: 'Space Mono, monospace', fontSize: '9px', color: 'rgba(200,205,168,0.55)', textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: '2rem', textAlign: 'center' }}>
-                    Core Security Capabilities
-                  </div>
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: '16px',
-                    textAlign: 'left',
-                  }}>
-                    {[
-                      {
-                        icon: '⚖️',
-                        title: 'Symmetry Sniper',
-                        tag: 'PAIRED OPS',
-                        desc: 'Detects asymmetric logic in deposit/withdraw, mint/burn, and single-vs-batch paths where the mismatch breaks an invariant or leaks value.',
-                        accent: '#2E9E82',  /* teal→tan */
-                      },
-                      {
-                        icon: '⚡',
-                        title: 'EIP-1153 Analysis',
-                        tag: 'TRANSIENT STORAGE',
-                        desc: 'Audits TSTORE/TLOAD usage for state pollution, stale reads between calls, and read-only reentrancy windows during unsettled flash accounting.',
-                        accent: '#4E7FA3',  /* blue→tan */
-                      },
-                      {
-                        icon: '🪝',
-                        title: 'Hook Auditor',
-                        tag: 'UNISWAP V4',
-                        desc: 'Validates hook address flags, CREATE2 salt bits, callback access gating to PoolManager, and liquidity-lock denial vectors in remove callbacks.',
-                        accent: '#8A6848',  /* brown→beige */
-                      },
-                      {
-                        icon: '📊',
-                        title: 'Bayesian Risk Score',
-                        tag: '8 DIMENSIONS',
-                        desc: 'Posterior risk scoring across oracle safety, access control, reentrancy guards, arithmetic safety, flash loan exposure, and governance risk.',
-                        accent: '#B8893A',  /* amber-tan */
-                      },
-                      {
-                        icon: '📋',
-                        title: 'Aave Checklist',
-                        tag: 'V2 + V3',
-                        desc: 'Automated validation against 38 curated Aave security items — collateral logic, isolation mode caps, interest rate model bounds, and liquidation paths.',
-                        accent: '#2E5572',  /* deep blue→tan */
-                      },
-                      {
-                        icon: '🔍',
-                        title: 'Exploit Postmortem',
-                        tag: 'CHAINLIGHT 2024',
-                        desc: "Maps code patterns against ChainLight's registry of $2.1B in 2024 hacks: 67% logic flaws, 41% flash-loan amplified — directly informing detection weight.",
-                        accent: '#A0362A',  /* red-cream */
-                      },
-                    ].map((feat, idx) => (
-                      <div key={idx}
-                        style={{
-                          background: 'var(--surface-card)',
-                          border: '1px solid var(--border-card)',
-                          borderRadius: '14px',
-                          padding: '20px',
-                          transition: 'all 0.22s ease',
-                          cursor: 'default',
-                          position: 'relative',
-                          overflow: 'hidden',
-                        }}
-                        onMouseEnter={e => {
-                          const el = e.currentTarget as HTMLDivElement
-                          el.style.borderColor = `${feat.accent}35`
-                          el.style.transform = 'translateY(-3px)'
-                          el.style.boxShadow = `0 16px 48px rgba(0,0,0,0.35), 0 0 0 1px ${feat.accent}12 inset`
-                        }}
-                        onMouseLeave={e => {
-                          const el = e.currentTarget as HTMLDivElement
-                          el.style.borderColor = 'var(--border-card)'
-                          el.style.transform = 'translateY(0)'
-                          el.style.boxShadow = 'none'
-                        }}
-                      >
-                        {/* Gradient accent line — sweeps from accent through cream */}
-                        <div style={{ position: 'absolute', top: 0, left: '16px', right: '16px', height: '1px', background: `linear-gradient(90deg, transparent, ${feat.accent}50, rgba(239,235,221,0.25), transparent)` }} />
-
-                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
-                          <span style={{ fontSize: '1.3rem' }}>{feat.icon}</span>
-                          <span style={{
-                            fontFamily: 'Space Mono, monospace', fontSize: '7px',
-                            color: '#C8CDA8', background: `${feat.accent}12`,
-                            border: `1px solid ${feat.accent}28`,
-                            padding: '2px 7px', borderRadius: '4px',
-                            letterSpacing: '0.08em',
-                          }}>{feat.tag}</span>
-                        </div>
-                        <h4 style={{ fontFamily: 'Syne, sans-serif', fontSize: '13px', fontWeight: 600, color: '#EDE8D8', marginBottom: '8px' }}>{feat.title}</h4>
-                        <p style={{ fontFamily: 'Syne, sans-serif', fontSize: '10.5px', color: 'rgba(239,235,221,0.40)', lineHeight: 1.65 }}>{feat.desc}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* ── Numbered Pipeline Steps — teal→tan connector + cream-dimmed text ── */}
-                <div style={{ width: '100%', maxWidth: '900px', paddingBottom: '2rem' }}>
-                  <div style={{ fontFamily: 'Space Mono, monospace', fontSize: '9px', color: 'rgba(200,205,168,0.55)', textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: '2rem', textAlign: 'center' }}>
-                    Execution Pipeline
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0', position: 'relative' }}>
-                    {/* Connector line — teal → cream gradient */}
-                    <div style={{
-                      position: 'absolute', top: '24px', left: '10%', right: '10%', height: '1px',
-                      background: 'linear-gradient(90deg, transparent, rgba(46,158,130,0.25) 20%, rgba(200,205,168,0.20) 60%, rgba(239,235,221,0.12) 80%, transparent)',
-                      zIndex: 0,
-                    }} />
-                    {PHASES.map((p, idx) => (
-                      <div key={idx} style={{
-                        display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
-                        padding: '0 8px', position: 'relative', zIndex: 1,
-                      }}>
-                        {/* Step badge */}
-                        <div style={{
-                          width: '48px', height: '48px', borderRadius: '50%',
-                          background: 'var(--surface-card)',
-                          border: '1px solid var(--border-card)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          marginBottom: '14px',
-                          boxShadow: '0 0 20px rgba(56, 189, 248, 0.08)',
-                        }}>
-                          <span style={{
-                            fontFamily: 'Space Mono, monospace', fontSize: '14px', fontWeight: 700,
-                            background: 'linear-gradient(135deg, #2E9E82, #C8CDA8)',
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            backgroundClip: 'text',
-                          } as React.CSSProperties}>
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                        </div>
-                        <p style={{
-                          fontFamily: 'Syne, sans-serif', fontSize: '10px',
-                          color: 'rgba(239,235,221,0.50)', lineHeight: 1.55,
-                        }}>{p}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          )}
-
-          {/* ═══ AUDIT TAB: ACTIVE STATE ═══ */}
-          {tab === 'audit' && hasRun && (
-            <div className="p-5">
-              <div className="flex items-baseline justify-between mb-4">
-                <h2 className="text-base font-semibold text-white">Audit Dashboard</h2>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-tiny text-white/40">{auditMeta}</span>
-                  {hasRun && (
-                    <span className={`font-mono text-micro px-2 py-0.5 rounded border ${isLive ? 'bg-teal-900/40 text-teal-300 border-teal-700/50' : 'bg-amber-900/40 text-amber-300 border-amber-700/50'}`}>
-                      {isLive ? 'LIVE' : 'DEMO'}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {isLive && findings.length > 0 && (
-                <div className="mb-4">
-                  <ExportButtons payload={{ filename: files.map(f => f.name).join(', ') || 'audit', findings, leads, soloditRefs }} />
                 </div>
               )}
 
-              {/* Upload zone */}
-              <div className="mb-4">
-                <Dropzone
-                  wide
-                  rootProps={getRootProps()}
-                  inputProps={getInputProps()}
-                  active={isDragActive}
-                  title={files.length > 0 ? `${scope.inScope.length} file${scope.inScope.length === 1 ? '' : 's'} in scope` : 'Upload Smart Contract'}
-                />
-              </div>
-
-              {/* Scope summary — compact, replaces the raw file-name dump */}
-              {files.length > 0 && (
-                <div className="mb-4">
-                  <div className="flex items-center flex-wrap gap-2">
-                    <span className="font-mono text-label text-white/80">
-                      <strong>{scope.inScope.length}</strong> file{scope.inScope.length === 1 ? '' : 's'} in scope
-                      <span className="text-white/40"> · {scope.excluded.length} excluded</span>
-                    </span>
-                    {scope.langBreakdown.map(l => (
-                      <span key={l.ext} className="font-mono text-micro px-2 py-0.5 rounded bg-teal-900/30 text-teal-300 border border-teal-700/30">
-                        {l.ext} {l.count}
-                      </span>
-                    ))}
-                    <button onClick={() => setShowScopeFiles(v => !v)} className="font-mono text-micro text-white/40 hover:text-teal-300 flex items-center gap-1 transition-colors">
-                      <Icon name={showScopeFiles ? 'chevron-down' : 'chevron-right'} size={9} />
-                      {showScopeFiles ? 'Hide files' : 'Show files'}
-                    </button>
-                  </div>
-                  {showScopeFiles && (
-                    <div className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2 font-mono text-tiny text-white/60" style={{ maxHeight: 240, overflowY: 'auto' }}>
-                      {scope.inScope.map(f => {
-                        const idx = files.indexOf(f)
-                        return (
-                          <div key={f.name} className="flex items-center gap-2 py-0.5">
-                            <span className="text-teal-400 flex-shrink-0">.{f.name.split('.').pop()}</span>
-                            <span className="truncate flex-1" title={f.name}>{f.name}</span>
-                            <button onClick={() => removeFile(idx)} className="text-white/25 hover:text-red-400 transition-colors flex-shrink-0"><Icon name="x" size={10} /></button>
+              {/* ── TAB: PROBABILITY MODELS ── */}
+              {tab === 'prob' && (
+                <div className="p-6 sm:p-8">
+                  <PanelHeader title="17 Quantitative Exploit Probability Models" sub="Mathematical exploit likelihood scoring across Markov, Bayesian, Kalman, and HMM engines — each mapped into the risk score."
+                    pill={`${filteredModels.length}/17 MODELS`} />
+                  <input type="text" value={modelSearch} onChange={e => setModelSearch(e.target.value)} placeholder="Search models, applications, risk scenarios…"
+                    className="w-full mb-5 px-3.5 py-2 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] text-xs font-mono text-[#0B1F3A] placeholder-[#64748B] focus:outline-none focus:border-[#0B1F3A]" />
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredModels.map((m, i) => (
+                      <button key={m.id} type="button" onClick={() => setOpenModels(p => ({ ...p, [m.id]: !p[m.id] }))}
+                        className={`text-left p-4 rounded-xl bg-[#F4F6F9] border transition-all ${openModels[m.id] ? 'border-[#0B1F3A]' : 'border-[#D8E0EA] hover:border-[#0B1F3A]'}`}>
+                        <div className={`font-mono text-[11px] font-bold mb-1 ${i % 2 ? 'text-[#059669]' : 'text-[#B45309]'}`}>{String(i + 1).padStart(2, '0')} · {m.name.toUpperCase()}</div>
+                        <div className="text-xs text-[#475569] mb-2">{m.desc}</div>
+                        <div className="font-mono text-[10px] bg-white border border-[#D8E0EA] rounded px-2 py-1 text-[#334155] overflow-x-auto">{m.formula}</div>
+                        {openModels[m.id] && (
+                          <div className="mt-3 space-y-2.5">
+                            <div>
+                              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#059669] mb-1">Applications</div>
+                              {m.apps.map((a, j) => <div key={j} className="text-[11px] text-[#334155] leading-relaxed">· {a}</div>)}
+                            </div>
+                            <div className="rounded-lg bg-[#FFFBEB] border border-[#FDE68A] p-2.5">
+                              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#B45309] mb-1">Risk Scenarios</div>
+                              {m.risks.map((r, j) => <div key={j} className="text-[11px] text-[#92400E] leading-relaxed">· {r}</div>)}
+                            </div>
+                            {m.aave && (
+                              <div className="rounded-lg bg-[#F5F3FF] border border-[#DDD6FE] p-2.5">
+                                <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#6D28D9] mb-1">Aave V3</div>
+                                <div className="text-[11px] text-[#5B21B6] leading-relaxed">{m.aave}</div>
+                              </div>
+                            )}
                           </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Stats */}
-              <div className="grid grid-cols-4 gap-3 mb-4">
-                <StatCard label="Critical" value={hasRun ? (sevCounts.CRITICAL || 0) : null} color="critical" />
-                <StatCard label="High" value={hasRun ? (sevCounts.HIGH || 0) : null} color="high" />
-                <StatCard label="Medium" value={hasRun ? (sevCounts.MEDIUM || 0) : null} color="medium" />
-                <StatCard label="Low / Info" value={hasRun ? ((sevCounts.LOW || 0) + (sevCounts.INFO || 0)) : null} color="low" />
-              </div>
-
-              {/* Action buttons */}
-              <div className="flex flex-wrap gap-2 mb-4">
-                <Button disabled={files.length === 0 || running} onClick={() => runAudit()}>
-                  <Icon name="zap" size={12} />{running ? 'Running...' : 'Run Audit'}
-                </Button>
-                {(['lending', 'dex', 'bridge'] as Proto[]).map(p => (
-                  <Button key={p} variant="ghost" disabled={running} onClick={() => runAudit(p)} style={{ textTransform: 'capitalize' }}>
-                    Demo: {p}
-                  </Button>
-                ))}
-                <Button variant="ghost-neutral" onClick={() => setTab('aave')}>
-                  <Icon name="check-square" size={11} /> Aave Checklist
-                </Button>
-                <Button variant="ghost-neutral" onClick={() => setTab('matrix')}>
-                  <Icon name="grid" size={11} /> Vuln Matrix
-                </Button>
-              </div>
-
-              {/* Progress */}
-              {running && (
-                <ProgressBar progress={progress} label={progressLabel} style={{ marginBottom: 16 }} />
-              )}
-
-              {/* API Error */}
-              {apiError && (
-                <div className="mb-4 p-3 rounded-lg bg-red-900/20 border border-red-800/50 text-xs text-red-300">
-                  <strong>API Error:</strong> {apiError}
-                  <br /><span className="opacity-70 text-tiny">Showing demo findings as fallback.</span>
-                </div>
-              )}
-
-              {/* Findings */}
-              <div ref={findingsRef} id="results">
-                {findings.map((f, i) => (
-                  <FindingCard key={`${f.id}-${i}`} finding={f} index={i} isLive={isLive} />
-                ))}
-              </div>
-
-              {/* Leads */}
-              {leads.length > 0 && (
-                <div className="mt-5">
-                  <div className="flex items-center gap-2 mb-3">
-                    <AlertTriangle size={13} className="text-amber-400" />
-                    <h3 className="text-sm font-semibold text-white/80">Leads for manual review</h3>
-                    <span className="font-mono text-micro px-1.5 py-0.5 rounded-full bg-white/5 text-white/30">{leads.length}</span>
-                  </div>
-                  <div className="space-y-2">
-                    {leads.map((l, i) => (
-                      <div key={i} className="rounded-xl border border-amber-800/30 bg-amber-900/10 p-3">
-                        <div className="text-xs font-medium text-amber-200 mb-1">{l.title}</div>
-                        <div className="font-mono text-micro text-amber-400/70 mb-1.5">{l.codeSmells}</div>
-                        <div className="text-label text-white/50 leading-relaxed">{l.description}</div>
-                      </div>
+                        )}
+                      </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Solodit real-world precedent */}
-              {soloditRefs.length > 0 && (
-                <div className="mt-5">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Icon name="external-link" size={12} style={{ color: 'var(--teal-400)' }} />
-                    <h3 className="text-sm font-semibold text-white/80">Real-world precedent (Solodit)</h3>
-                    <span className="font-mono text-micro px-1.5 py-0.5 rounded-full bg-white/5 text-white/30">{soloditRefs.length}</span>
+              {/* ── TAB: AAVE CHECKLIST ── */}
+              {tab === 'aave' && (
+                <div className="p-6 sm:p-8">
+                  <PanelHeader title={`Aave V2 + V3 Interactive Security Checklist (${totalAaveItems} Items)`} sub="Toggle items to verify lending protocol compliance across E-Mode, isolation caps, and oracle sentinels."
+                    pill={`${checkedCount}/${totalAaveItems} VERIFIED`} pillTone="bullion" />
+                  <div className="flex flex-wrap gap-2 mb-5">
+                    <button type="button" onClick={() => {
+                      const all: Record<string, boolean> = {}
+                      AAVE_CHECKLIST.forEach((s, si) => s.items.forEach((_, ii) => { all[`${si}-${ii}`] = true }))
+                      setCheckedItems(all)
+                    }} className="font-mono text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">Check all</button>
+                    <button type="button" onClick={() => setCheckedItems({})} className="font-mono text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]">Reset</button>
+                    <a href="https://docs.aave.com/risk/" target="_blank" rel="noreferrer" className="font-mono text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-[#F4F6F9] text-[#0B1F3A] border border-[#D8E0EA] inline-flex items-center gap-1">Risk Framework <ExternalLink className="w-3 h-3" /></a>
+                    <a href="https://github.com/aave/aave-v3-core" target="_blank" rel="noreferrer" className="font-mono text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-[#F4F6F9] text-[#0B1F3A] border border-[#D8E0EA] inline-flex items-center gap-1">V3 Source <ExternalLink className="w-3 h-3" /></a>
                   </div>
-                  <div className="space-y-2">
-                    {soloditRefs.map((r, i) => (
-                      <a key={i} href={r.sourceLink} target="_blank" rel="noreferrer"
-                        className="block rounded-xl border border-white/8 bg-white/[0.02] p-3 hover:border-teal-700/40 transition-colors">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-mono text-nano px-1.5 py-0.5 rounded bg-white/5 text-white/40 uppercase">{r.severity}</span>
-                          <span className="text-xs font-medium text-white/80 flex-1">{r.title}</span>
-                          <Icon name="external-link" size={9} style={{ color: 'var(--text-faint)' }} />
-                        </div>
-                        <div className="text-tiny text-white/40">{r.firm} audit of {r.protocol}{r.tags.length > 0 ? ` · ${r.tags.join(', ')}` : ''}</div>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-
-          {/* ═══ PROB MODELS TAB ═══ */}
-          {tab === 'prob' && (
-            <div className="p-5">
-              <div className="flex items-baseline justify-between mb-4">
-                <h2 className="text-base font-semibold text-white">Probability Models</h2>
-                <span className="font-mono text-tiny text-white/40">17 models · integrated into audit scoring</span>
-              </div>
-              <input
-                type="text"
-                placeholder="Search models, applications, risk scenarios..."
-                value={modelSearch}
-                onChange={e => setModelSearch(e.target.value)}
-                className="w-full mb-4 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white/80 placeholder-white/30 outline-none focus:border-teal-600/50 font-mono text-label"
-              />
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredModels.map(m => (
-                  <div key={m.id}
-                    className={`rounded-xl border cursor-pointer transition-all bg-[#0D1524] p-4
-                      ${openModels[m.id] ? 'border-teal-600/60' : 'border-[rgba(56,189,248,0.12)] hover:border-[rgba(56,189,248,0.3)]'}`}
-                    onClick={() => setOpenModels(prev => ({ ...prev, [m.id]: !prev[m.id] }))}>
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-base">{m.icon}</span>
-                      <div className="text-sm font-medium text-white/90">{m.name}</div>
-                    </div>
-                    <div className="text-xs text-white/50 mb-2">{m.desc}</div>
-                    <div className="font-mono text-micro bg-black/30 rounded px-2 py-1 text-white/40">{m.formula}</div>
-                    {openModels[m.id] && (
-                      <div className="mt-3 space-y-3">
-                        <div>
-                          <div className="font-mono text-micro font-bold uppercase tracking-wider text-teal-500 mb-1.5">Applications</div>
-                          {m.apps.map((a, i) => <div key={i} className="text-label text-white/50 leading-relaxed">· {a}</div>)}
-                        </div>
-                        <div className="bg-orange-900/20 border border-orange-800/30 rounded-lg p-2.5">
-                          <div className="font-mono text-micro font-bold text-orange-400 uppercase tracking-wider mb-1">Risk Scenarios</div>
-                          {m.risks.map((r, i) => <div key={i} className="text-label text-orange-300/80 leading-relaxed">· {r}</div>)}
-                        </div>
-                        {m.aave && (
-                          <div className="bg-purple-900/20 border border-purple-800/30 rounded-lg p-2.5">
-                            <div className="font-mono text-micro font-bold text-purple-400 uppercase tracking-wider mb-1">Aave V3</div>
-                            <div className="text-label text-purple-300/80 leading-relaxed">{m.aave}</div>
+                  <div className="space-y-4">
+                    {AAVE_CHECKLIST.map((sec, si) => (
+                      <div key={si} className="rounded-xl border border-[#D8E0EA] overflow-hidden">
+                        <button type="button" onClick={() => setOpenAaveSecs(p => ({ ...p, [si]: !p[si] }))}
+                          className="w-full flex items-center justify-between px-4 py-3 bg-[#F4F6F9] hover:bg-[#EAEFF5] transition-colors">
+                          <span className="font-mono text-xs font-bold text-[#0B1F3A] text-left">{sec.section}</span>
+                          <span className="flex items-center gap-2 font-mono text-[10px] text-[#64748B]">
+                            {sec.items.filter((_, ii) => checkedItems[`${si}-${ii}`]).length}/{sec.items.length}
+                            {openAaveSecs[si] ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          </span>
+                        </button>
+                        {!openAaveSecs[si] && (
+                          <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {sec.items.map((item, ii) => {
+                              const k = `${si}-${ii}`
+                              return (
+                                <label key={ii} className="p-3 rounded-lg bg-white border border-[#D8E0EA] flex items-start gap-3 cursor-pointer hover:border-[#0B1F3A]">
+                                  <input type="checkbox" checked={!!checkedItems[k]} onChange={() => setCheckedItems(p => ({ ...p, [k]: !p[k] }))} className="accent-[#059669] w-4 h-4 mt-0.5 shrink-0" />
+                                  <span>
+                                    <span className="block text-xs font-semibold text-[#0B1F3A] leading-relaxed">{item.t}</span>
+                                    <span className="block text-[11px] text-[#64748B] mt-0.5">Why: {item.w}</span>
+                                  </span>
+                                </label>
+                              )
+                            })}
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ═══ AAVE CHECKLIST TAB ═══ */}
-          {tab === 'aave' && (
-            <div className="p-5">
-              <div className="flex items-baseline justify-between mb-4">
-                <h2 className="text-base font-semibold text-white">Aave V2 + V3 Security Checklist</h2>
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-tiny text-white/40">{checkedCount}/{totalAaveItems} verified</span>
-                  <button onClick={() => {
-                    const all: Record<string, boolean> = {}
-                    AAVE_CHECKLIST.forEach((s, si) => s.items.forEach((_, ii) => { all[`${si}-${ii}`] = true }))
-                    setCheckedItems(all)
-                  }} className="font-mono text-tiny px-2 py-1 rounded bg-teal-900/40 text-teal-300 border border-teal-700/40 hover:bg-teal-800/40 transition-all">
-                    Check All
-                  </button>
-                  <button onClick={() => setCheckedItems({})} className="font-mono text-tiny px-2 py-1 rounded bg-red-900/20 text-red-400 border border-red-800/30 hover:bg-red-900/30 transition-all">
-                    Reset
-                  </button>
-                </div>
-              </div>
-              <div className="flex gap-3 mb-4">
-                <a href="https://docs.aave.com/risk/" target="_blank" rel="noreferrer"
-                  className="font-mono text-tiny px-3 py-1.5 rounded border border-white/10 text-white/50 hover:border-teal-600/50 hover:text-teal-300 transition-all flex items-center gap-1">
-                  Risk Framework <ExternalLink size={9} />
-                </a>
-                <a href="https://github.com/aave/aave-v3-core" target="_blank" rel="noreferrer"
-                  className="font-mono text-tiny px-3 py-1.5 rounded border border-white/10 text-white/50 hover:border-teal-600/50 hover:text-teal-300 transition-all flex items-center gap-1">
-                  V3 Source <ExternalLink size={9} />
-                </a>
-              </div>
-              <div className="space-y-3">
-                {AAVE_CHECKLIST.map((sec, si) => (
-                  <div key={si} className="rounded-xl border border-[rgba(56,189,248,0.12)] bg-[#0D1524] overflow-hidden">
-                    <button
-                      onClick={() => setOpenAaveSecs(p => ({ ...p, [si]: !p[si] }))}
-                      className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-colors">
-                      <span className="font-mono text-label font-bold text-white/70">{sec.section}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-micro text-white/30">{sec.items.length} items</span>
-                        {openAaveSecs[si] ? <ChevronDown size={12} className="text-white/30" /> : <ChevronRight size={12} className="text-white/30" />}
-                      </div>
-                    </button>
-                    {!openAaveSecs[si] && (
-                      <div className="px-4 pb-3 space-y-2">
-                        {sec.items.map((item, ii) => {
-                          const k = `${si}-${ii}`
-                          return (
-                            <div key={ii} className="flex items-start gap-3 p-2.5 rounded-lg border border-white/5 hover:bg-white/3 transition-colors">
-                              <button
-                                onClick={() => setCheckedItems(p => ({ ...p, [k]: !p[k] }))}
-                                className={`w-4 h-4 rounded border flex-shrink-0 mt-0.5 flex items-center justify-center text-micro transition-all
-                                  ${checkedItems[k] ? 'bg-teal-500 border-teal-500 text-white' : 'border-white/20 hover:border-teal-500/50'}`}>
-                                {checkedItems[k] && '✓'}
-                              </button>
-                              <div>
-                                <div className="text-xs text-white/80 leading-relaxed">{item.t}</div>
-                                <div className="text-tiny text-white/35 mt-0.5">Why: {item.w}</div>
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ═══ VULN MATRIX TAB ═══ */}
-          {tab === 'matrix' && (
-            <div className="p-5">
-              <div className="flex items-baseline justify-between mb-4">
-                <h2 className="text-base font-semibold text-white">Vulnerability Matrix</h2>
-                <span className="font-mono text-tiny text-white/40">SmartBugs + SWC + DASP · probability-weighted · Immunefi + Solodit precedent</span>
-              </div>
-              <div className="flex gap-2 mb-4 flex-wrap">
-                {(['all', 'High', 'Medium', 'Low'] as const).map(f => (
-                  <button key={f} onClick={() => setMatrixFilter(f)}
-                    className={`font-mono text-tiny px-3 py-1.5 rounded-lg border transition-all capitalize
-                      ${matrixFilter === f ? 'border-teal-500 text-teal-300 bg-teal-900/20' : 'border-white/10 text-white/40 hover:border-white/20 hover:text-white/60'}`}>
-                    {f}
-                  </button>
-                ))}
-                <a href="https://swcregistry.io/" target="_blank" rel="noreferrer"
-                  className="font-mono text-tiny px-3 py-1.5 rounded-lg border border-white/10 text-white/40 hover:border-teal-600/50 hover:text-teal-300 transition-all flex items-center gap-1 ml-auto">
-                  SWC Registry <ExternalLink size={9} />
-                </a>
-              </div>
-              <div className="overflow-x-auto rounded-xl border border-white/8">
-                <table className="w-full text-xs min-w-[700px]">
-                  <thead>
-                    <tr className="border-b border-white/10 bg-white/3">
-                      {['Vulnerability', 'Severity', 'SWC / DASP', 'Prob Model', 'Aave Surface', 'Detection', 'Real-World Precedent'].map(h => (
-                        <th key={h} className="text-left px-3 py-2.5 font-mono text-micro text-white/40 uppercase tracking-wider">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredMatrix.map((v, i) => (
-                      <tr key={i} className="border-b border-white/5 hover:bg-white/3 transition-colors">
-                        <td className="px-3 py-2.5 font-medium text-white/80">{v.n}</td>
-                        <td className="px-3 py-2.5">
-                          <span className={`font-mono text-micro px-2 py-0.5 rounded border
-                            ${v.s === 'High' ? 'bg-orange-900/30 text-orange-300 border-orange-800/40' :
-                              v.s === 'Medium' ? 'bg-yellow-900/30 text-yellow-300 border-yellow-800/40' :
-                                'bg-blue-900/30 text-blue-300 border-blue-800/40'}`}>
-                            {v.s}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-tiny">
-                          {v.swc && v.swc !== '-'
-                            ? <a href={`https://swcregistry.io/docs/${v.swc}`} target="_blank" rel="noreferrer"
-                              className="text-blue-400 hover:text-teal-300 underline">{v.swc}</a>
-                            : <span className="text-white/20">—</span>
-                          }
-                          {v.dasp && v.dasp !== '-' && <span className="text-white/30 ml-1">{v.dasp}</span>}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="font-mono text-micro px-1.5 py-0.5 rounded bg-teal-900/30 text-teal-400 border border-teal-800/30">{v.prob}</span>
-                        </td>
-                        <td className="px-3 py-2.5 text-white/50 text-label">{v.aave}</td>
-                        <td className="px-3 py-2.5 font-mono text-tiny text-white/30">{v.det}</td>
-                        <td className="px-3 py-2.5 text-tiny text-white/50 min-w-[220px]">
-                          {v.precedent && <div className="mb-1">🏆 {v.precedent}</div>}
-                          {v.solodit && <span className="font-mono text-nano px-1.5 py-0.5 rounded bg-teal-900/20 text-teal-400 border border-teal-800/30">Live Solodit corroboration</span>}
-                          {!v.precedent && !v.solodit && <span className="text-white/20">—</span>}
-                        </td>
-                      </tr>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ═══ INSIGHTS TAB ═══ */}
-          {tab === 'insights' && (
-            <div className="p-5">
-              <div className="flex items-baseline justify-between mb-4">
-                <h2 className="text-base font-semibold text-white">ChainLight Web3 Hack Postmortem 2024</h2>
-                <span className="font-mono text-tiny text-white/40">Key exploit patterns from 2024 analysis</span>
-              </div>
-              <div className="grid grid-cols-3 gap-3 mb-5">
-                {[{ v: '$2.1B', l: 'Total lost 2024' }, { v: '67%', l: 'Logic flaws' }, { v: '41%', l: 'Flash loan involved' }].map(s => (
-                  <div key={s.l} className="bg-[#0D1524] rounded-xl p-4 text-center border border-[rgba(56,189,248,0.12)]">
-                    <div className="font-mono text-xl font-bold" style={{ color: 'var(--data-cyan)' }}>{s.v}</div>
-                    <div className="text-tiny text-white/40 mt-1">{s.l}</div>
                   </div>
-                ))}
-              </div>
-              <div className="space-y-3">
-                {CHAINLIGHT_INSIGHTS.map((ins, i) => (
-                  <div key={i} className="rounded-xl border border-[rgba(56,189,248,0.12)] bg-[#0D1524] p-4">
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className="text-lg">{ins.icon}</span>
-                      <span className="text-sm font-medium text-white/90 flex-1">{ins.title}</span>
-                      <span className="font-mono text-micro text-white/30">{ins.year}</span>
-                    </div>
-                    <p className="text-xs text-white/55 leading-relaxed mb-2">{ins.body}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {ins.tags.map(t => (
-                        <span key={t} className="font-mono text-micro px-2 py-0.5 rounded bg-white/5 text-white/35 border border-white/8">{t}</span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ═══ RISK SCORE TAB ═══ */}
-          {tab === 'score' && (
-            <div className="p-5">
-              <div className="flex items-baseline justify-between mb-4">
-                <h2 className="text-base font-semibold text-white">Protocol Risk Scoring</h2>
-                <span className="font-mono text-tiny text-white/40">All 17 probability models weighted across 8 dimensions</span>
-              </div>
-              <div className="flex items-center gap-5 p-4 rounded-xl border border-[rgba(56,189,248,0.12)] bg-[#0D1524] mb-5">
-                <div className={`w-16 h-16 rounded-full border-4 flex items-center justify-center flex-shrink-0
-                  ${overall > 75 ? '' : overall > 50 ? 'border-yellow-500' : 'border-red-500'}`}
-                  style={overall > 75 ? { borderColor: 'var(--success)' } : undefined}>
-                  <span className={`font-mono text-xl font-bold ${overall > 75 ? '' : overall > 50 ? 'text-yellow-400' : 'text-red-400'}`}
-                    style={overall > 75 ? { color: 'var(--success)' } : undefined}>
-                    {overall}
-                  </span>
                 </div>
+              )}
+
+              {/* ── TAB: VULN MATRIX ── */}
+              {tab === 'matrix' && (
+                <div className="p-6 sm:p-8">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                      <h3 className="font-display font-bold text-lg text-[#0B1F3A]">{VULN_MATRIX.length}-Class Vulnerability Matrix</h3>
+                      <p className="text-xs sm:text-sm text-[#475569]">Cross-referenced against SmartBugs, SWC, DASP, Immunefi bounty precedent and live Solodit corroboration.</p>
+                    </div>
+                    <input type="text" value={matrixQuery} onChange={e => setMatrixQuery(e.target.value)} placeholder="Filter by class, SWC, or model…"
+                      className="px-3.5 py-2 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] text-xs font-mono text-[#0B1F3A] placeholder-[#64748B] focus:outline-none focus:border-[#0B1F3A]" />
+                  </div>
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {(['all', 'High', 'Medium', 'Low'] as const).map(f => (
+                      <button key={f} type="button" onClick={() => setMatrixFilter(f)}
+                        className={`font-mono text-[11px] font-semibold px-3 py-1.5 rounded-lg border capitalize transition-all ${matrixFilter === f ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]' : 'bg-[#F4F6F9] text-[#334155] border-[#D8E0EA] hover:border-[#0B1F3A]'}`}>
+                        {f}
+                      </button>
+                    ))}
+                    <span className="ml-auto self-center font-mono text-[11px] text-[#64748B]">{queriedMatrix.length} shown</span>
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-[#D8E0EA]">
+                    <table className="w-full min-w-[760px] text-left border-collapse font-mono text-xs">
+                      <thead>
+                        <tr className="border-b border-[#D8E0EA] bg-[#F4F6F9] text-[#334155]">
+                          {['Vulnerability Class', 'Severity', 'SWC / DASP', 'Prob Model', 'Aave Surface', 'Detection', 'Real-World Precedent'].map(h => (
+                            <th key={h} className="py-2.5 px-3 font-bold">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#D8E0EA] text-[#0B1F3A]">
+                        {queriedMatrix.map((v, i) => (
+                          <tr key={i} className="hover:bg-[#F8FAFC]">
+                            <td className="py-2.5 px-3 font-semibold">{v.n}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${v.s === 'High' ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' : v.s === 'Medium' ? 'bg-[#FEFCE8] text-[#A16207] border-[#FEF08A]' : 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'}`}>{v.s}</span>
+                            </td>
+                            <td className="py-2.5 px-3 text-[#475569]">
+                              {v.swc && v.swc !== '-' ? <a href={`https://swcregistry.io/docs/${v.swc}`} target="_blank" rel="noreferrer" className="underline text-[#1D4ED8]">{v.swc}</a> : '—'}
+                              {v.dasp && v.dasp !== '-' && <span className="ml-1">{v.dasp}</span>}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-[#059669]">{v.prob}</td>
+                            <td className="py-2.5 px-3 text-[#475569] font-sans">{v.aave}</td>
+                            <td className="py-2.5 px-3 text-[#64748B]">{v.det}</td>
+                            <td className="py-2.5 px-3 text-[#334155] font-sans min-w-[220px]">
+                              {v.precedent && <div className="mb-1">{v.precedent}</div>}
+                              {v.solodit && <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]">Live Solodit corroboration</span>}
+                              {!v.precedent && !v.solodit && '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* ── TAB: CHAINLIGHT 2024 ── */}
+              {tab === 'insights' && (
+                <div className="p-6 sm:p-8">
+                  <h3 className="font-display font-bold text-lg text-[#0B1F3A] mb-1">ChainLight 2024 Exploit Postmortem Intelligence ($2.1B)</h3>
+                  <p className="text-xs sm:text-sm text-[#475569] mb-5">Empirical exploit loss data calibrating OTISEC's adversarial detection weights.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                    {[
+                      { v: '67%', t: 'Business-Logic Flaws', d: 'Invariant breaks, rounding asymmetries, and broken state machines missed by linters.', c: 'text-[#B45309]' },
+                      { v: '41%', t: 'Flash-Loan Amplified', d: 'Single-block liquidity skews and unsettled callback reentrancy.', c: 'text-[#059669]' },
+                      { v: '$2.1B', t: '2024 Total Value Exploited', d: 'Access control, oracle manipulation, reentrancy, and bridge failures.', c: 'text-[#0B1F3A]' },
+                    ].map(s => (
+                      <div key={s.t} className="p-5 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA]">
+                        <div className={`font-mono text-2xl font-bold ${s.c}`}>{s.v}</div>
+                        <div className="font-display font-bold text-sm text-[#0B1F3A] mt-1">{s.t}</div>
+                        <p className="text-xs text-[#475569] mt-1">{s.d}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-3">
+                    {CHAINLIGHT_INSIGHTS.map((ins, i) => (
+                      <div key={i} className="rounded-xl border border-[#D8E0EA] bg-white p-4">
+                        <div className="flex items-center gap-3 mb-2">
+                          <span className="text-lg">{ins.icon}</span>
+                          <span className="font-display font-bold text-sm text-[#0B1F3A] flex-1">{ins.title}</span>
+                          <span className="font-mono text-[10px] text-[#64748B]">{ins.year}</span>
+                        </div>
+                        <p className="text-xs text-[#334155] leading-relaxed mb-2">{ins.body}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ins.tags.map(t => <span key={t} className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#F4F6F9] text-[#475569] border border-[#D8E0EA]">{t}</span>)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ── TAB: BAYESIAN RISK SCORE ── */}
+              {tab === 'score' && (
+                <div className="p-6 sm:p-8">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                      <h3 className="font-display font-bold text-lg text-[#0B1F3A]">8-Dimension Bayesian Risk Score</h3>
+                      <p className="text-xs sm:text-sm text-[#475569]">
+                        {isLive && findings.length > 0 ? 'Recomputed from this audit’s findings — all 17 probability models weighted across 8 dimensions.' : 'Demo baseline — run a live audit to recompute every dimension from real findings.'}
+                      </p>
+                    </div>
+                    <div className="px-4 py-2 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] font-mono text-sm font-semibold text-[#0B1F3A] whitespace-nowrap">
+                      Composite Score: <span className={`font-bold ${overall > 75 ? 'text-[#059669]' : overall > 50 ? 'text-[#B45309]' : 'text-[#BE123C]'}`}>{overall} / 100</span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
+                    {scoreDims.map(d => {
+                      const tone = d.v > 75 ? ['text-[#059669]', 'bg-[#059669]'] : d.v > 50 ? ['text-[#B45309]', 'bg-[#D97706]'] : ['text-[#BE123C]', 'bg-[#E11D48]']
+                      return (
+                        <div key={d.l} className="p-3.5 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA]">
+                          <div className="flex justify-between mb-2"><span className="text-[#334155] font-semibold">{d.l}</span><span className={`font-bold ${tone[0]}`}>{d.v}</span></div>
+                          <div className="h-1.5 rounded-full bg-[#EAEFF5] overflow-hidden"><div className={`h-full rounded-full transition-all duration-700 ${tone[1]}`} style={{ width: `${d.v}%` }} /></div>
+                          <div className="mt-2 text-[10px] text-[#64748B] truncate" title={d.models.join(' · ')}>{d.models.join(' · ')}</div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-5 p-3.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E3A8A] leading-relaxed">
+                    <strong>Bayesian update rule:</strong> P(vuln|evidence) = P(evidence|vuln)·P(vuln) / P(evidence). Each finding’s severity and confidence deduct from every dimension whose mapped model appears in its “prob” tags; untouched dimensions stay at baseline.
+                  </div>
+                </div>
+              )}
+
+              {/* ── TAB: HISTORY ── */}
+              {tab === 'history' && (
+                <div className="p-6 sm:p-8">
+                  <PastReportsList />
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* ══ FEATURED REPORTS ══ */}
+        <section id="reports" className="relative scroll-mt-20 py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#D8E0EA] bg-white">
+          <div className="max-w-6xl mx-auto">
+            <div className="mb-14">
+              <div className="text-center font-mono text-[11px] font-bold uppercase tracking-widest text-[#475569] mb-5">Institutional Protocol Architectures &amp; Invariant Benchmarks Covered</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {PROTOCOL_STRIP.map((p, i) => (
+                  <div key={p} className="px-4 py-3 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] flex items-center justify-center gap-2 font-display font-bold text-sm text-[#0B1F3A]">
+                    <span className={`w-2 h-2 rounded-full ${i % 2 ? 'bg-[#B45309]' : 'bg-[#059669]'}`} /><span>{p}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+              <div>
+                <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#B45309] mb-2">Institutional Audit Archive</div>
+                <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight">Featured Gate-Validated Audit Reports</h2>
+              </div>
+              <p className="text-sm text-[#475569] max-w-md">Real business-logic vulnerabilities isolated and proven with executable Foundry PoCs prior to institutional capital deployment.</p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {FEATURED_REPORTS.map(r => (
+                <div key={r.key} className="institutional-card rounded-2xl p-6 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <SevPill sev={r.sev} />
+                      <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded bg-[#F4F6F9] text-[#334155] border border-[#D8E0EA] text-right">{r.category}</span>
+                    </div>
+                    <h3 className="font-display font-bold text-lg text-[#0B1F3A] mb-2">{r.title}</h3>
+                    <div className="text-sm text-[#475569] leading-relaxed mb-5 [&_p]:!text-sm [&_p]:!text-[#475569]"><Markdown content={r.teaser} /></div>
+                  </div>
+                  <div className="pt-4 border-t border-[#D8E0EA] flex items-center justify-between gap-3">
+                    <span className="font-mono text-xs font-bold text-[#059669]">{r.footer}</span>
+                    <button type="button" onClick={() => setReportKey(r.key)} className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-[#0B1F3A] hover:bg-[#14325B] text-white transition-all cursor-pointer">
+                      <span>Inspect Summary</span><span>↗</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ══ CAPABILITIES ══ */}
+        <section id="capabilities" className="relative scroll-mt-20 py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#D8E0EA] bg-[#F4F6F9]">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#059669] mb-2">Adversarial Detection Suite</div>
+              <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight mb-3">Core Security Capabilities</h2>
+              <p className="text-sm sm:text-base text-[#475569]">Six specialized static, symbolic, and probabilistic analyzers built to catch complex DeFi business-logic exploits.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {CAPABILITIES.map(c => {
+                const Ico = CAP_ICONS[c.icon]
+                const tile = 'rose' in c ? 'bg-[#FFF1F2] border border-[#FECDD3] text-[#BE123C]' : c.dark ? 'bg-[#0B1F3A] text-[#FBBF24]' : 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669]'
+                return (
+                  <div key={c.title} className="institutional-card rounded-2xl p-6">
+                    <div className="flex items-center justify-between gap-3 mb-5">
+                      <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${tile}`}><Ico className="w-5 h-5" /></div>
+                      <span className={`font-mono text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-md border ${'rose' in c ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' : 'bg-[#F4F6F9] text-[#334155] border-[#D8E0EA]'}`}>{c.tag}</span>
+                    </div>
+                    <h3 className="font-display font-bold text-lg text-[#0B1F3A] mb-2">{c.title}</h3>
+                    <p className="text-sm text-[#475569] leading-relaxed">{c.desc}</p>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ══ ENGAGEMENT TIERS ══ */}
+        <section id="engagement-tiers" className="relative scroll-mt-20 py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#B45309] mb-2">Engagement Models</div>
+              <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight mb-3">Automated Pre-Audit Triage or Full Manual Retainer</h2>
+              <p className="text-sm sm:text-base text-[#475569]">Start with instant V2.2 invariant scanning during development, then lock in a dedicated senior security team before institutional capital deployment.</p>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+              <div className="rounded-2xl bg-[#F4F6F9] border border-[#D8E0EA] p-7 sm:p-8 flex flex-col justify-between">
                 <div>
-                  <div className="font-medium text-white mb-1">Overall Risk Score</div>
-                  <div className="text-xs text-white/50">
-                    {overall > 75 ? 'Low risk — audit ready' : overall > 50 ? 'Moderate risk — improvements needed' : 'High risk — not audit ready'}
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <span className="font-mono text-xs font-bold px-3 py-1 rounded-full bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">SELF-SERVE ENGINE V2.2</span>
+                    <span className="font-mono text-xs font-semibold text-[#475569]">~4s Runtime</span>
                   </div>
-                  <div className="flex gap-2 mt-2">
-                    <a href="https://docs.certora.com/" target="_blank" rel="noreferrer"
-                      className="font-mono text-tiny px-2.5 py-1 rounded border border-white/10 text-white/50 hover:border-teal-600/50 hover:text-teal-300 transition-all flex items-center gap-1">
-                      Certora Verify <ExternalLink size={9} />
-                    </a>
-                    <a href="https://github.com/crytic/slither" target="_blank" rel="noreferrer"
-                      className="font-mono text-tiny px-2.5 py-1 rounded border border-white/10 text-white/50 hover:border-teal-600/50 hover:text-teal-300 transition-all flex items-center gap-1">
-                      Run Slither <ExternalLink size={9} />
-                    </a>
-                  </div>
+                  <h3 className="font-display font-bold text-2xl text-[#0B1F3A] mb-2">Automated Sentinel Scan</h3>
+                  <p className="text-sm text-[#475569] mb-6">Continuous CI/CD invariant sweeps and instant pre-audit vulnerability discovery across Solidity, Move, Vyper, and Rust.</p>
+                  <ul className="space-y-3.5 text-sm text-[#334155] mb-8">
+                    {SELF_SERVE_FEATURES.map(f => (
+                      <li key={f} className="flex items-start gap-3"><Check className="w-5 h-5 text-[#059669] shrink-0 mt-0.5" strokeWidth={2.5} /><span>{f}</span></li>
+                    ))}
+                  </ul>
                 </div>
+                <a href="#workbench" onClick={() => setTab('audit')} className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm bg-white hover:bg-[#0B1F3A] text-[#0B1F3A] hover:text-white border border-[#0B1F3A] transition-all">
+                  <span>Launch Automated Scanner</span><span>↑</span>
+                </a>
               </div>
-              <div className="space-y-3">
-                {scoreDims.map(d => (
-                  <div key={d.l} className="flex items-center gap-3">
-                    <div className="w-36 flex-shrink-0">
-                      <div className="font-mono text-tiny text-white/50">{d.l}</div>
-                      <div className="font-mono text-nano text-white/25 mt-0.5 truncate" title={d.models.join(' · ')}>{d.models.join(' · ')}</div>
-                    </div>
-                    <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
-                      <div className={`h-full rounded-full transition-all duration-700
-                        ${d.v > 75 ? 'bg-teal-500' : d.v > 50 ? 'bg-yellow-500' : 'bg-red-500'}`}
-                        style={{ width: `${d.v}%` }} />
-                    </div>
-                    <div className="font-mono text-tiny text-white/40 w-12 text-right">{d.v}/100</div>
+
+              <div className="rounded-2xl bg-[#0B1F3A] border-2 border-[#0B1F3A] shadow-workbench p-7 sm:p-8 flex flex-col justify-between relative text-white">
+                <div className="absolute -top-3.5 right-6 font-mono text-[11px] font-bold uppercase tracking-wider px-3.5 py-1 rounded-full bg-[#B45309] text-white border border-[#FBBF24]/50 shadow-md">Institutional Authority</div>
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <span className="font-mono text-xs font-bold px-3 py-1 rounded-full bg-white/10 text-[#FDE68A] border border-white/20">PRIVATE BANKING-GRADE RETAINER</span>
+                    <span className="font-mono text-xs text-[#34D399] font-semibold">Mainnet Ready</span>
                   </div>
-                ))}
-              </div>
-              <div className="mt-5 p-3 rounded-lg bg-blue-900/20 border border-blue-800/30">
-                <p className="text-xs text-blue-300/80 leading-relaxed">
-                  <strong>{isLive && findings.length > 0 ? 'Live scoring:' : 'Bayesian update rule:'}</strong>{' '}
-                  {isLive && findings.length > 0
-                    ? 'Each dimension above is recomputed from this audit\'s actual findings — a finding\'s severity and confidence deduct from every dimension whose mapped probability model appears in that finding\'s "prob" tags. Untouched dimensions stay at baseline, meaning no finding implicated that model.'
-                    : 'Demo baseline shown — run a live audit to see each dimension recomputed from real findings. Each new finding adjusts the posterior risk score: P(vuln|evidence) = P(evidence|vuln)·P(vuln) / P(evidence). Flash loan involvement multiplies base risk score by 1.4×.'}
-                </p>
+                  <h3 className="font-display font-bold text-2xl text-white mb-2">Full Manual Audit Retainer</h3>
+                  <p className="text-sm text-[#CBD5E1] mb-6">End-to-end adversarial security engagement led by senior smart contract auditors for high-TVL DeFi protocols, L2s, and institutional bridges.</p>
+                  <ul className="space-y-3.5 text-sm text-white mb-8">
+                    {RETAINER_FEATURES.map(f => (
+                      <li key={f.strong} className="flex items-start gap-3"><Check className="w-5 h-5 text-[#FBBF24] shrink-0 mt-0.5" strokeWidth={2.5} /><span><strong className="text-[#FDE68A]">{f.strong}</strong> {f.rest}</span></li>
+                    ))}
+                  </ul>
+                </div>
+                <button type="button" onClick={() => openQuoteDrawer('Full Manual Audit Retainer')} className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm bg-[#B45309] hover:bg-[#92400E] text-white border border-[#FBBF24]/40 shadow-bullion transition-all cursor-pointer">
+                  <span>Request Full Audit Quote</span><span>→</span>
+                </button>
               </div>
             </div>
-          )}
+          </div>
+        </section>
+      </main>
 
-          {/* ═══ HISTORY TAB ═══ */}
-          {tab === 'history' && (
-            <div className="p-5">
-              <PastReportsList />
-            </div>
-          )}
-
-        </main>
-      </div>
       <SiteFooter />
+
+      {/* Featured report modal */}
+      {report && (
+        <div className="fixed inset-0 z-50 bg-[#0B1F3A]/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setReportKey(null)}>
+          <div role="dialog" aria-modal="true" aria-label={report.title} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-[#D8E0EA] p-6 sm:p-7 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-[#D8E0EA] pb-4">
+              <div>
+                <SevPill sev={report.sev} label={report.badge} />
+                <h3 className="font-display font-bold text-xl text-[#0B1F3A] mt-2">{report.title}</h3>
+              </div>
+              <button type="button" onClick={() => setReportKey(null)} className="p-2 rounded-xl bg-[#F4F6F9] text-[#475569] hover:text-[#0B1F3A] cursor-pointer" aria-label="Close"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-sm text-[#334155] leading-relaxed">{report.body}</p>
+            <div className="rounded-xl bg-[#0A1628] border border-[#1E293B] p-4 font-mono text-xs text-[#34D399] overflow-x-auto"><pre>{report.poc}</pre></div>
+            <div className="pt-3 flex flex-wrap items-center justify-between gap-3">
+              <span className="font-mono text-xs font-semibold text-[#475569]">Verified via 4-Gate Validation + Manual Remediation Review</span>
+              <button type="button" onClick={() => { setReportKey(null); openQuoteDrawer('Audit Inquiry from Past Report') }} className="px-4 py-2.5 rounded-xl font-bold text-xs bg-[#B45309] hover:bg-[#92400E] text-white shadow-bullion cursor-pointer">
+                Book Similar Protocol Audit →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const CAP_ICONS = { scale: Scale, zap: Zap, anchor: Anchor, chart: BarChart3, clipboard: ClipboardCheck, search: Search } as const
+
+function SevPill({ sev, label }: { sev: 'CRITICAL' | 'HIGH' | 'MEDIUM'; label?: string }) {
+  const cls = sev === 'CRITICAL' ? 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]' : sev === 'HIGH' ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' : 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+  return <span className={`inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded border ${cls}`}>{label || sev}</span>
+}
+
+function PanelHeader({ title, sub, pill, pillTone = 'signal' }: { title: string; sub: string; pill: string; pillTone?: 'signal' | 'bullion' }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div>
+        <h3 className="font-display font-bold text-lg text-[#0B1F3A]">{title}</h3>
+        <p className="text-xs sm:text-sm text-[#475569]">{sub}</p>
+      </div>
+      <span className={`font-mono text-xs font-bold px-3 py-1 rounded-lg border ${pillTone === 'bullion' ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' : 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]'}`}>{pill}</span>
     </div>
   )
 }
