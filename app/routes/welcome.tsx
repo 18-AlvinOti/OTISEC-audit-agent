@@ -59,7 +59,7 @@ export default function Welcome() {
         />
         <div style={{
           position: 'absolute', inset: 0, zIndex: 1,
-          background: 'linear-gradient(180deg, rgba(6,11,20,0.60) 0%, rgba(6,11,20,0.40) 40%, #060B14 100%)',
+          background: 'linear-gradient(180deg, rgba(11,31,58,0.62) 0%, rgba(11,31,58,0.45) 45%, rgba(244,246,249,0.85) 82%, #F4F6F9 100%)',
         }} />
 
         <Link to="/" aria-label="Go to home" style={{
@@ -69,17 +69,17 @@ export default function Welcome() {
         <div style={{ position: 'relative', zIndex: 3, textAlign: 'center', padding: '0 20px', maxWidth: 840, margin: '0 auto', pointerEvents: 'none' }}>
           <div style={{
             display: 'inline-block', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-micro)',
-            letterSpacing: 'var(--tracking-widest)', textTransform: 'uppercase', color: 'var(--cta-emerald)',
-            border: '1px solid rgba(16, 185, 129, 0.38)', borderRadius: 'var(--radius-full)', padding: '4px 12px', marginBottom: 24,
-            background: 'rgba(6, 11, 20, 0.65)',
+            letterSpacing: 'var(--tracking-widest)', textTransform: 'uppercase', color: '#34D399',
+            border: '1px solid rgba(52, 211, 153, 0.45)', borderRadius: 'var(--radius-full)', padding: '4px 12px', marginBottom: 24,
+            background: 'rgba(11, 31, 58, 0.7)',
           }}>
             Thragg-oti · OTI SEC LTD.
           </div>
 
-          <h1 style={{ fontSize: 48, fontWeight: 800, lineHeight: 1.1, margin: '0 0 20px' }}>
+          <h1 className="font-display" style={{ fontSize: 'clamp(2.25rem, 6vw, 3.6rem)', fontWeight: 600, lineHeight: 1.08, margin: '0 0 20px' }}>
             <span style={{ color: '#fff' }}>Audit smart contracts</span>
             <br />
-            <span style={{ color: 'var(--cta-emerald)' }}>like an attacker.</span>
+            <span style={{ color: '#FBBF24', fontStyle: 'italic', fontWeight: 500 }}>like an attacker.</span>
           </h1>
 
           <p style={{ fontSize: 'var(--text-base)', color: 'rgba(255,255,255,0.8)', lineHeight: 'var(--leading-relaxed)', maxWidth: 560, margin: '0 auto 32px' }}>
@@ -95,8 +95,8 @@ export default function Welcome() {
           </Link>
 
           {/* STATS ROW */}
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1,
+          <div className="grid grid-cols-2 sm:grid-cols-4" style={{
+            gap: 1,
             marginTop: 64, borderRadius: 'var(--radius-lg)', overflow: 'hidden',
             border: '1px solid var(--border-card)', background: 'var(--border-card)',
             backdropFilter: 'blur(6px)',
@@ -104,7 +104,7 @@ export default function Welcome() {
             {STATS.map(s => (
               <div key={s.l} style={{ background: 'var(--surface-card)', padding: '20px 12px' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 28, fontWeight: 700, color: 'var(--data-cyan)' }}>{s.v}</div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-micro)', color: 'rgba(255,255,255,0.65)', marginTop: 4, textTransform: 'uppercase', letterSpacing: 'var(--tracking-wider)' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-micro)', color: 'var(--text-3)', marginTop: 4, textTransform: 'uppercase', letterSpacing: 'var(--tracking-wider)' }}>
                   {s.l}
                 </div>
               </div>
@@ -115,7 +115,7 @@ export default function Welcome() {
 
       {/* FEATURE GRID — 6 cards */}
       <section style={{ maxWidth: 1040, margin: '0 auto', padding: '32px 20px 80px' }}>
-        <h2 style={{ textAlign: 'center', fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 8 }}>
+        <h2 className="font-display" style={{ textAlign: 'center', fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 8 }}>
           One tool, six lenses on your protocol
         </h2>
         <p style={{ textAlign: 'center', fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 40 }}>
@@ -130,7 +130,7 @@ export default function Welcome() {
               <div style={{
                 width: 40, height: 40, borderRadius: 'var(--radius-md)', background: 'var(--fill-teal)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px',
-                border: '1px solid rgba(8,80,65,0.3)',
+                border: '1px solid var(--border-teal)',
               }}>
                 <Icon name={f.icon} size={18} style={{ color: 'var(--teal-400)' }} />
               </div>
@@ -143,7 +143,7 @@ export default function Welcome() {
 
       {/* PIPELINE — numbered steps, centered */}
       <section id="how-it-works" style={{ maxWidth: 640, margin: '0 auto', padding: '0 20px 96px', scrollMarginTop: 80 }}>
-        <h2 style={{ textAlign: 'center', fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 40 }}>
+        <h2 className="font-display" style={{ textAlign: 'center', fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 40 }}>
           Five phases, every audit
         </h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>

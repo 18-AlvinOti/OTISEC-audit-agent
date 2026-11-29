@@ -1,202 +1,178 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
   /* ══════════════════════════════════════════════════════
-     NAVY PALETTE — dark blue → light blue gradient body,
-     Cream + Blue→Tan / Brown→Beige / Teal→Tan accents
+     OTISEC SENTINEL V2.2 — Institutional "Wall Street" light theme
+     Canvas #F4F6F9 · Navy #0B1F3A · Bullion gold #B45309 · Signal emerald #059669
+     Token NAMES are kept from the previous theme so every component re-themes
+     from this one block.
      ══════════════════════════════════════════════════════ */
 
-  /* ── Cream (warm neutral anchor) */
-  --cream:        #EFEBDD;
-  --cream-dim:    #D6D0AE;
-  --cream-dusk:   #B8B090;
-  --cream-shadow: rgba(239,235,221,0.08);
+  /* ── Core palette */
+  --ws-canvas:  #F4F6F9;
+  --ws-surface: #FFFFFF;
+  --ws-subtle:  #EAEFF5;
+  --ws-border:  #D8E0EA;
+  --ws-navy:    #0B1F3A;
+  --ws-oxford:  #0A1628;
+  --ws-slate:   #334155;
+  --ws-muted:   #475569;
+  --bullion-600: #B45309;
+  --bullion-700: #92400E;
+  --bullion-50:  #FFFBEB;
+  --signal-600:  #059669;
+  --signal-700:  #047857;
+  --signal-50:   #ECFDF5;
 
-  /* ── Teal → Tan gradient scale (brand primary) */
-  --teal-50:  #EFEBDD;   /* tan / cream tip     */
-  --teal-100: #C8CDA8;   /* sage-tan            */
-  --teal-200: #8ABFAB;   /* mid teal-tan        */
-  --teal-400: #2E9E82;   /* deep teal           */
-  --teal-600: #1B7060;   /* dark teal           */
-  --teal-800: #0F4A40;   /* ink teal            */
-  --teal-900: #082E27;   /* near-black teal     */
+  /* ── Accent scale (legacy "teal" names → signal emerald / navy) */
+  --teal-50:  #ECFDF5;
+  --teal-100: #A7F3D0;
+  --teal-200: #047857;
+  --teal-400: #059669;
+  --teal-600: #047857;
+  --teal-800: #1E3A5F;
+  --teal-900: #0B1F3A;
 
-  /* ── Blue → Tan gradient scale */
-  --blue-tan-100: #D9DCCC;  /* pale blue-grey tan   */
-  --blue-tan-200: #9DAFC0;  /* slate-blue           */
-  --blue-tan-400: #4E7FA3;  /* mid steel-blue       */
-  --blue-tan-600: #2E5572;  /* deep navy-blue       */
-  --blue-tan-900: #0E2030;  /* near-black navy      */
+  /* ── Legacy accent aliases */
+  --teal:     var(--teal-400);
+  --teal-d:   #047857;
+  --teal-bg:  #ECFDF5;
+  --teal-xd:  #0B1F3A;
+  --coral:    #C2410C;
+  --coral-bg: #FFF7ED;
+  --amber:    #B45309;
+  --amber-bg: #FFFBEB;
+  --red:      #BE123C;
+  --red-bg:   #FFF1F2;
+  --blue:     #1D4ED8;
+  --blue-bg:  #EFF6FF;
+  --purple:   #6D28D9;
+  --purple-bg: #F5F3FF;
 
-  /* ── Brown → Beige gradient scale */
-  --brown-50:  #EDE8D8;   /* lightest beige      */
-  --brown-100: #D4C9A8;   /* warm sand           */
-  --brown-200: #B8A07A;   /* tan-brown           */
-  --brown-400: #8A6848;   /* warm brown          */
-  --brown-600: #5E4030;   /* deep brown          */
-  --brown-900: #2A1A10;   /* ink brown           */
+  --bg-canvas:         var(--ws-canvas);
+  --surface-card:      var(--ws-surface);
+  --border-card:       var(--ws-border);
+  --cta-emerald:       var(--signal-600);
+  --cta-emerald-hover: var(--signal-700);
+  --data-cyan:         var(--ws-navy);   /* metric numerals: navy on light */
 
-  /* ── Legacy accent aliases (updated to new palette) */
-  --teal:     var(--teal-400);   /* dedupe: was a copy of #2E9E82 */
-  --teal-d:   #1B7060;
-  --teal-bg:  rgba(46,158,130,0.10);
-  --teal-xd:  #082E27;
-  --coral:    #C4623A;
-  --coral-bg: rgba(196,98,58,0.10);
-  --amber:    #B8893A;
-  --amber-bg: rgba(184,137,58,0.10);
-  --red:      #A0362A;
-  --red-bg:   rgba(160,54,42,0.10);
-  --blue:     #4E7FA3;
-  --blue-bg:  rgba(78,127,163,0.10);
-  --purple:   #7060A8;
-  --purple-bg: rgba(112,96,168,0.10);
-
-  /* ── Sovereign Navy / Slate Blue / Signal Emerald / Precision Cyan */
-  --bg-canvas:         #060B14;
-  --surface-card:      #0D1524;
-  --border-card:       rgba(56, 189, 248, 0.12);
-  --cta-emerald:       #10B981;
-  --cta-emerald-hover: #059669;
-  --data-cyan:         #38BDF8;
-
-  /* ── Body gradient — Deep Sovereign Navy fallback */
-  --bg-gradient:
-    radial-gradient(1200px circle at 12% -15%, rgba(56, 189, 248, 0.10), transparent 55%),
-    radial-gradient(900px circle at 115% 10%, rgba(16, 185, 129, 0.06), transparent 55%),
-    #060B14;
+  --bg-gradient: var(--ws-canvas);
 
   /* ── Backdrop & shell surfaces */
-  --bg-body:       var(--bg-canvas);
-  --bg-app:        var(--bg-canvas);
-  --bg-nav:        rgba(6, 11, 20, 0.85);
-  --bg-tabs:       var(--cream-bg);       /* cream light chrome */
-  --bg-sidebar:    var(--cream-surface);  /* cream light chrome */
-  --surface-track: rgba(13, 21, 36, 0.72);
+  --bg-body:       var(--ws-canvas);
+  --bg-app:        var(--ws-canvas);
+  --bg-nav:        rgba(255, 255, 255, 0.95);
+  --bg-tabs:       var(--ws-navy);
+  --bg-sidebar:    var(--ws-surface);
+  --surface-track: var(--ws-subtle);
 
-  /* Gradient fills used across cards / hero */
-  --grad-teal-tan:    linear-gradient(135deg, #2E9E82 0%, #8ABFAB 45%, #EFEBDD 100%);
-  --grad-blue-tan:    linear-gradient(135deg, #2E5572 0%, #4E7FA3 45%, #D9DCCC 100%);
-  --grad-brown-beige: linear-gradient(135deg, #5E4030 0%, #8A6848 45%, #EDE8D8 100%);
-  --grad-cream-glow:  radial-gradient(ellipse at top, rgba(239,235,221,0.06) 0%, transparent 70%);
+  /* ── Text */
+  --text-body:         var(--ws-navy);
+  --text-strong:       var(--ws-navy);
+  --text-1:            var(--ws-navy);
+  --text-2:            var(--ws-slate);
+  --text-3:            var(--ws-muted);
+  --text-4:            var(--ws-muted);
+  --text-muted:        #64748B;
+  --text-faint:        #94A3B8;
+  --text-teal-heading: var(--ws-navy);
+  --text-teal-sub:     var(--ws-muted);
 
-  /* ── Text (warm whites → cream tints) */
-  --text-body:         #EDE8D8;
-  --text-strong:       rgba(237,232,216,0.95);
-  --text-1:            rgba(237,232,216,0.85);
-  --text-2:            rgba(237,232,216,0.72);
-  --text-3:            rgba(237,232,216,0.58);
-  --text-4:            rgba(237,232,216,0.45);
-  --text-muted:        rgba(237,232,216,0.35);
-  --text-faint:        rgba(237,232,216,0.22);
-  --text-teal-heading: #C8CDA8;
-  --text-teal-sub:     #1B7060;
-
-  /* ── Borders (Elevated Slate Blue cyan hairline) */
-  --border-1:           rgba(56, 189, 248, 0.22);
-  --border-2:           var(--border-card);
-  --border-3:           var(--border-card);
-  --border-4:           rgba(56, 189, 248, 0.06);
-  --border-teal:        rgba(16, 185, 129, 0.38);
-  --border-teal-strong: rgba(16, 185, 129, 0.55);
+  /* ── Borders */
+  --border-1:           #C5D0DE;
+  --border-2:           var(--ws-border);
+  --border-3:           var(--ws-border);
+  --border-4:           var(--ws-subtle);
+  --border-teal:        #A7F3D0;
+  --border-teal-strong: var(--signal-600);
 
   /* ── Fills */
-  --fill-1:    rgba(239,235,221,0.06);
-  --fill-2:    rgba(239,235,221,0.03);
-  --fill-code: rgba(0,0,0,0.35);
-  --fill-teal: rgba(8,46,39,0.45);
+  --fill-1:    var(--ws-canvas);
+  --fill-2:    #F8FAFC;
+  --fill-code: var(--ws-oxford);   /* code blocks stay dark for contrast */
+  --fill-teal: var(--signal-50);
 
-  /* ── Severity (recalibrated to warm palette) */
-  --sev-critical-bg:     rgba(120,30,25,0.40);
-  --sev-critical-text:   #F2A89A;
-  --sev-critical-border: rgba(150,35,30,0.55);
-  --sev-high-bg:         rgba(140,80,20,0.38);
-  --sev-high-text:       #F2C07A;
-  --sev-high-border:     rgba(160,95,25,0.55);
-  --sev-medium-bg:       rgba(120,90,15,0.38);
-  --sev-medium-text:     #EDD44A;
-  --sev-medium-border:   rgba(140,105,18,0.55);
-  --sev-low-bg:          rgba(25,60,120,0.38);
-  --sev-low-text:        #8AB8E8;
-  --sev-low-border:      rgba(30,70,140,0.55);
-  --sev-info-bg:         rgba(30,28,22,0.65);
-  --sev-info-text:       #B8B090;
-  --sev-info-border:     rgba(55,52,40,0.65);
+  /* ── Severity */
+  --sev-critical-bg:     #FFF1F2;
+  --sev-critical-text:   #BE123C;
+  --sev-critical-border: #FECDD3;
+  --sev-high-bg:         #FFFBEB;
+  --sev-high-text:       #B45309;
+  --sev-high-border:     #FDE68A;
+  --sev-medium-bg:       #FEFCE8;
+  --sev-medium-text:     #A16207;
+  --sev-medium-border:   #FEF08A;
+  --sev-low-bg:          #EFF6FF;
+  --sev-low-text:        #1D4ED8;
+  --sev-low-border:      #BFDBFE;
+  --sev-info-bg:         var(--ws-canvas);
+  --sev-info-text:       var(--ws-muted);
+  --sev-info-border:     var(--ws-border);
 
   /* ── Stat number colors */
-  --stat-critical: #F2A89A;
-  --stat-high:     #F2C07A;
-  --stat-medium:   #EDD44A;
-  --stat-low:      #8AB8E8;
+  --stat-critical: #BE123C;
+  --stat-high:     #B45309;
+  --stat-medium:   #A16207;
+  --stat-low:      #1D4ED8;
 
   /* ── Tag tints */
-  --tag-teal-bg:      rgba(8,46,39,0.45);
-  --tag-teal-text:    #8ABFAB;
-  --tag-teal-border:  rgba(27,112,96,0.40);
-  --tag-purple-bg:    rgba(60,40,100,0.40);
-  --tag-purple-text:  #C8B8E8;
-  --tag-purple-border:rgba(90,60,140,0.40);
-  --tag-amber-bg:     rgba(80,50,10,0.40);
-  --tag-amber-text:   #EDD07A;
-  --tag-amber-border: rgba(110,72,14,0.40);
+  --tag-teal-bg:      #ECFDF5;
+  --tag-teal-text:    #047857;
+  --tag-teal-border:  #A7F3D0;
+  --tag-purple-bg:    #F5F3FF;
+  --tag-purple-text:  #6D28D9;
+  --tag-purple-border:#DDD6FE;
+  --tag-amber-bg:     #FFFBEB;
+  --tag-amber-text:   #B45309;
+  --tag-amber-border: #FDE68A;
 
   /* ── Brand mark */
-  --brand-gold:     #D4A84B;
-  --brand-charcoal: #1C1A10;
+  --brand-gold:     #FBBF24;
+  --brand-charcoal: var(--ws-navy);
 
-  /* ══════════════════════════════════════════════════════
-     CREAM LIGHT CHROME — nav, brand header, tab bar, sidebar.
-     The working/main area stays on the dark surfaces above.
-     ══════════════════════════════════════════════════════ */
-  --cream-bg:      #F5EFE0;   /* nav, brand header, tabs */
-  --cream-surface: #FBF7EE;   /* sidebar, dropzone, chrome cards */
-  --cream-border:  #E2D8C3;
-  --ink:           #1F2A3D;   /* primary text on cream */
-  --ink-muted:     #5B6475;   /* secondary text, counts */
-  --cream-accent:  #0E2140;   /* active tab underline, focus ring */
-  --cream-badge:   #E9E0CC;   /* tab count-badge bg */
-  --cream-hover:   #EFE7D4;   /* pill / link hover bg */
+  /* ── Chrome (legacy "cream" names → white/navy chrome) */
+  --cream-bg:      #FFFFFF;
+  --cream-surface: var(--ws-canvas);
+  --cream-border:  var(--ws-border);
+  --ink:           var(--ws-navy);
+  --ink-muted:     var(--ws-muted);
+  --cream-accent:  var(--bullion-600);
+  --cream-badge:   var(--ws-subtle);
+  --cream-hover:   var(--ws-subtle);
 
-  /* ══════════════════════════════════════════════════════
-     SEMANTIC LAYER — the single rule for new code:
-       foreground → var(--fg) / var(--fg-muted)
-       surface    → var(--surface) / var(--surface-border)
-       accent     → var(--brand) (identity) — NEVER for severity/state
-       state      → var(--success) (safe), severity uses --sev-* / --stat-*
-     Defaults below target the DARK work area. Any cream-chrome container sets
-     [data-chrome="cream"] to remap these four tokens (see rule after :root),
-     so a future re-theme is one selector, not dozens of hardcoded colors. */
-  --brand:          var(--cta-emerald);
-  --success:        var(--cta-emerald);    /* Signal Emerald: "Verified / Safe to Deploy / Book Now" */
+  /* ── Semantic layer */
+  --brand:          var(--bullion-600);
+  --success:        var(--signal-600);
   --fg:             var(--text-body);
   --fg-muted:       var(--text-3);
   --surface:        var(--surface-card);
   --surface-border: var(--border-card);
 
   /* ── Type */
-  --font-sans: 'Syne', sans-serif;
-  --font-mono: 'Space Mono', monospace;
-  --text-nano:    8px;
-  --text-micro:   9px;
-  --text-tiny:    10px;
-  --text-label:   11px;
-  --text-code:    11px;
-  --text-xs:      12px;
+  --font-sans:    'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono:    'IBM Plex Mono', ui-monospace, monospace;
+  --font-display: 'Newsreader', Georgia, serif;
+  --text-nano:    9px;
+  --text-micro:   10px;
+  --text-tiny:    11px;
+  --text-label:   12px;
+  --text-code:    12px;
+  --text-xs:      13px;
   --text-sm:      14px;
   --text-base:    16px;
   --text-xl:      20px;
   --text-2xl:     24px;
   --tracking-wider:  0.05em;
-  --tracking-widest: 0.1em;
+  --tracking-widest: 0.12em;
   --leading-relaxed: 1.625;
 
   /* ── Radii & spacing */
-  --radius-sm:   4px;
-  --radius-md:   8px;
-  --radius-lg:   12px;
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   16px;
   --radius-full: 9999px;
   --sidebar-w:   224px;
   --nav-py:      12px;
@@ -204,8 +180,6 @@
   --content-pad: 20px;
 }
 
-/* Cream chrome remaps the four semantic tokens — any element (nav, header, tabs,
-   sidebar) that carries data-chrome="cream" makes its subtree use ink-on-cream. */
 [data-chrome="cream"] {
   --fg:             var(--ink);
   --fg-muted:       var(--ink-muted);
@@ -216,31 +190,81 @@
 /* ── Reset */
 * { box-sizing: border-box; }
 
+html { scroll-behavior: smooth; }
+
 body {
-  font-family: 'Syne', sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   background: var(--bg-body);
-  background-color: #060B14;
+  background-color: #F4F6F9;
   color: var(--text-body);
   min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Frosted-glass effect for the semantic shell panels floating on the photo */
-nav, aside {
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
+::selection { background: #0B1F3A; color: #fff; }
+
+/* Tabular numerals on all mono / metric text */
+.font-mono, .tabular-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
 }
 
-.font-mono { font-family: 'Space Mono', monospace; }
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+}
+
+/* Subtle financial ledger grid + ambient hero wash */
+.bg-ledger-grid {
+  background-size: 48px 48px;
+  background-image:
+    linear-gradient(to right, rgba(11, 31, 58, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 31, 58, 0.035) 1px, transparent 1px);
+}
+.hero-ambient {
+  background-color: #F4F6F9;
+}
+.hero-ambient::before {
+  content: '';
+  position: absolute; inset: 0 0 auto 0; height: 640px; pointer-events: none;
+  background: radial-gradient(ellipse 68% 45% at 50% 0%, rgba(11, 31, 58, 0.05) 0%, rgba(180, 83, 9, 0.035) 45%, transparent 80%);
+}
+
+.institutional-card {
+  background-color: #FFFFFF;
+  border: 1px solid #D8E0EA;
+  box-shadow: 0 6px 24px -8px rgba(11, 31, 58, 0.07);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.institutional-card:hover {
+  border-color: #0B1F3A;
+  box-shadow: 0 16px 36px -12px rgba(11, 31, 58, 0.14);
+  transform: translateY(-2px);
+}
+
+.dropzone-dashed {
+  background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='rgba(11, 31, 58, 0.32)' stroke-width='1.5' stroke-dasharray='8%2c 8' stroke-dashoffset='0' stroke-linecap='round'/%3e%3c/svg%3e");
+  transition: all 0.2s ease;
+}
+.dropzone-dashed:hover, .dropzone-dashed.drag-over {
+  background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='rgba(180, 83, 9, 0.85)' stroke-width='2' stroke-dasharray='8%2c 8' stroke-dashoffset='0' stroke-linecap='round'/%3e%3c/svg%3e");
+  background-color: #FFFBEB;
+}
 
 /* ── Scrollbar */
-::-webkit-scrollbar         { width: 4px; height: 4px; }
-::-webkit-scrollbar-track   { background: var(--surface-track); }
-::-webkit-scrollbar-thumb   { background: var(--teal-400); border-radius: 2px; }
+::-webkit-scrollbar         { width: 8px; height: 8px; }
+::-webkit-scrollbar-track   { background: #EAEFF5; }
+::-webkit-scrollbar-thumb   { background: #B8C4D4; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #8FA1B8; }
 
-/* ── Dropzone pulse — teal→tan shimmer */
+/* ── Dropzone pulse — navy→gold */
 @keyframes borderPulse {
-  0%, 100% { border-color: #2E9E82; }
-  50%       { border-color: #C8CDA8; }
+  0%, 100% { border-color: #0B1F3A; }
+  50%       { border-color: #B45309; }
 }
 .drop-active { animation: borderPulse 1.4s ease-in-out infinite; }
 
@@ -251,13 +275,13 @@ nav, aside {
 }
 .fade-in { animation: fadeInUp 0.25s ease forwards; }
 
-/* ── Progress bar — teal→tan shimmer */
+/* ── Progress bar — emerald→gold shimmer */
 @keyframes shimmer {
   0%   { background-position: -200% 0; }
   100% { background-position:  200% 0; }
 }
 .progress-shimmer {
-  background: linear-gradient(90deg, #2E9E82 20%, #C8CDA8 50%, #2E9E82 80%);
+  background: linear-gradient(90deg, #059669 20%, #D97706 50%, #059669 80%);
   background-size: 200% 100%;
   animation: shimmer 1.6s infinite;
 }
@@ -266,30 +290,13 @@ nav, aside {
 @keyframes spin { to { transform: rotate(360deg); } }
 .spinner { animation: spin 0.7s linear infinite; display: inline-block; }
 
-/* ── Live-status pulse (hero eyebrow badge dot) */
+/* ── Live-status pulse */
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50%      { opacity: 0.35; }
 }
-
-/* ── Ambient cream glow (used behind hero sections) */
-.cream-glow-bg {
-  background: var(--grad-cream-glow);
+@keyframes pulse-live {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
 }
-
-/* ── Gradient badge utilities */
-.badge-teal-tan {
-  background: linear-gradient(90deg, rgba(46,158,130,0.15), rgba(239,235,221,0.08));
-  border: 1px solid rgba(200,205,168,0.20);
-  color: var(--cream-dim);
-}
-.badge-blue-tan {
-  background: linear-gradient(90deg, rgba(46,85,114,0.20), rgba(217,220,204,0.08));
-  border: 1px solid rgba(157,175,192,0.20);
-  color: #9DAFC0;
-}
-.badge-brown-beige {
-  background: linear-gradient(90deg, rgba(94,64,48,0.25), rgba(237,232,216,0.08));
-  border: 1px solid rgba(184,160,122,0.22);
-  color: var(--brown-200);
-}
+.animate-pulse-live { animation: pulse-live 2s infinite ease-in-out; }

@@ -32,7 +32,7 @@ export default function About() {
           }}>
             <BrandMark size={28} />
           </div>
-          <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--text-strong)', marginBottom: 6 }}>Alvin Gilbert</h1>
+          <h1 className="font-display" style={{ fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 6 }}>Alvin Gilbert</h1>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-tiny)', color: 'var(--teal-400)', textTransform: 'uppercase', letterSpacing: 'var(--tracking-wider)' }}>
             Thragg-oti · OTI SEC LTD.
           </div>

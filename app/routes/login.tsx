@@ -6,6 +6,8 @@ import { Icon } from '@/components/Icon'
 import { BrandMark } from '@/components/BrandMark'
 import { Input } from '@/components/Input'
 import { Button } from '@/components/Button'
+import { SiteNav } from '@/components/SiteNav'
+import { SiteFooter } from '@/components/SiteFooter'
 
 function safeCompare(a: string, b: string) {
   const hashA = createHash('sha256').update(a).digest()
@@ -46,9 +48,11 @@ export default function Login() {
   const redirectTo = searchParams.get('redirectTo') || '/'
 
   return (
-    <div style={{
-      minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'var(--bg-app)', position: 'relative', overflow: 'hidden',
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-app)' }}>
+    <SiteNav />
+    <main className="bg-ledger-grid" style={{
+      flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: '64px 16px', position: 'relative', overflow: 'hidden',
     }}>
       {/* Brand watermark — reserved for this gate screen only, not product chrome */}
       <img
@@ -64,7 +68,7 @@ export default function Login() {
       <div style={{
         width: '100%', maxWidth: 384, padding: 24, borderRadius: 'var(--radius-lg)',
         border: '1px solid var(--border-2)', background: 'var(--surface-card)',
-        position: 'relative', zIndex: 1,
+        boxShadow: '0 24px 60px -15px rgba(11, 31, 58, 0.14)', position: 'relative', zIndex: 1,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
           <div style={{
@@ -95,8 +99,8 @@ export default function Login() {
           </label>
           {actionData?.error && (
             <div style={{
-              fontSize: 'var(--text-xs)', color: '#fca5a5', background: 'rgba(127,29,29,0.2)',
-              border: '1px solid rgba(153,27,27,0.5)', borderRadius: 'var(--radius-md)', padding: '8px 12px',
+              fontSize: 'var(--text-xs)', color: 'var(--sev-critical-text)', background: 'var(--sev-critical-bg)',
+              border: '1px solid var(--sev-critical-border)', borderRadius: 'var(--radius-md)', padding: '8px 12px',
             }}>
               {actionData.error}
             </div>
@@ -106,6 +110,8 @@ export default function Login() {
           </Button>
         </Form>
       </div>
+    </main>
+    <SiteFooter />
     </div>
   )
 }

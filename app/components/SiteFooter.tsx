@@ -1,30 +1,33 @@
-import { Link } from 'react-router'
-import { SITE_LINKS } from './SiteNav'
+import { BrandLockup, SITE_LINKS } from './SiteNav'
+import { openQuoteDrawer } from '@/lib/quote'
 
-/** Persistent bottom site footer — mirrors SiteNav's links, plus attribution. */
+/** Institutional site footer — rendered on every page. */
 export function SiteFooter() {
   return (
-    <footer style={{
-      borderTop: '1px solid var(--border-2)', background: 'var(--bg-nav)',
-      padding: '20px', marginTop: 'auto',
-    }}>
-      <div style={{
-        maxWidth: 960, margin: '0 auto', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', gap: 14, textAlign: 'center',
-      }}>
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+    <footer className="mt-auto border-t border-[#D8E0EA] bg-[#EAEFF5] py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+          <BrandLockup compact />
+          <span className="hidden sm:inline text-[#94A3B8]">·</span>
+          <span className="font-mono text-xs font-semibold text-[#475569]">OTI SEC LTD. · THRAGG-OTI ENGINE V2.2</span>
+        </div>
+
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#D8E0EA] font-mono text-xs font-semibold text-[#0B1F3A] whitespace-nowrap">
+          <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse-live" />
+          <span>All 12 Audit Agents Operational</span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-semibold text-[#334155]">
           {SITE_LINKS.map(l => (
-            <Link key={l.label} to={l.href} style={{
-              fontFamily: 'var(--font-mono)', fontSize: 'var(--text-tiny)', color: 'var(--text-muted)',
-              textDecoration: 'none', padding: '5px 10px', borderRadius: 'var(--radius-sm)',
-            }}>
-              {l.label}
-            </Link>
+            <a key={l.href} href={l.href} className="hover:text-[#0B1F3A] transition-colors">{l.label}</a>
           ))}
+          <button type="button" onClick={() => openQuoteDrawer('Full Manual Audit Retainer')} className="text-[#B45309] hover:text-[#92400E] font-bold cursor-pointer">
+            Book Retainer
+          </button>
         </div>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-micro)', color: 'var(--text-faint)' }}>
-          OTISEC SENTINEL · Thragg-oti · OTI SEC LTD. — Digital Shield Africa · Secure Tomorrow Now
-        </div>
+      </div>
+      <div className="max-w-7xl mx-auto mt-6 text-center font-mono text-[11px] text-[#64748B]">
+        OTISEC SENTINEL · Thragg-oti · OTI SEC LTD. — Digital Shield Africa · Secure Tomorrow Now
       </div>
     </footer>
   )
