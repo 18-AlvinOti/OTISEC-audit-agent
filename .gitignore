@@ -8,3 +8,6 @@ node_modules/
 build/
 .react-router/
 external/
+
+# Generated from the Web3 Audit Corpus at build time (finding text is publisher-copyrighted)
+app/data/findings-index.json
