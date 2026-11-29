@@ -627,8 +627,8 @@ export default function Home() {
                     { label: 'Avg. Runtime', value: '~4s', sub: 'per contract' },
                   ].map((s, idx) => (
                     <div key={idx} style={{
-                      background: 'linear-gradient(145deg, rgba(25,21,8,0.7), rgba(14,12,9,0.85))',
-                      border: '1px solid rgba(239,235,221,0.07)',
+                      background: 'var(--surface-card)',
+                      border: '1px solid var(--border-card)',
                       borderRadius: '14px',
                       padding: '18px 12px',
                       display: 'flex',
@@ -638,11 +638,11 @@ export default function Home() {
                       transition: 'border-color 0.2s, box-shadow 0.2s',
                     }}
                       onMouseEnter={e => {
-                        e.currentTarget.style.borderColor = 'rgba(200,205,168,0.20)'
-                        e.currentTarget.style.boxShadow = '0 0 24px rgba(239,235,221,0.04)'
+                        e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.35)'
+                        e.currentTarget.style.boxShadow = '0 0 24px rgba(56, 189, 248, 0.08)'
                       }}
                       onMouseLeave={e => {
-                        e.currentTarget.style.borderColor = 'rgba(239,235,221,0.07)'
+                        e.currentTarget.style.borderColor = 'var(--border-card)'
                         e.currentTarget.style.boxShadow = 'none'
                       }}
                     >
@@ -650,10 +650,7 @@ export default function Home() {
                         fontFamily: 'Space Mono, monospace',
                         fontSize: '1.6rem',
                         fontWeight: 700,
-                        background: 'linear-gradient(135deg, #2E9E82, #C8CDA8)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        backgroundClip: 'text',
+                        color: 'var(--data-cyan)',
                         lineHeight: 1,
                         marginBottom: '4px',
                       }}>{s.value}</span>
@@ -663,12 +660,12 @@ export default function Home() {
                   ))}
                 </div>
 
-                {/* ── Upload & Launch Card — teal→tan border + brown-beige surface ── */}
+                {/* ── Upload & Launch Card ── */}
                 <div style={{
                   width: '100%',
                   maxWidth: '620px',
-                  background: 'linear-gradient(145deg, rgba(25,21,8,0.92) 0%, rgba(14,12,9,0.96) 100%)',
-                  border: '1px solid rgba(200,205,168,0.14)',
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-card)',
                   borderRadius: '20px',
                   padding: '32px',
                   marginBottom: '4rem',
@@ -750,7 +747,7 @@ export default function Home() {
                         ))}
                       </div>
                       <span style={{ fontFamily: 'Space Mono, monospace', fontSize: '8px', color: 'rgba(239,235,221,0.25)' }}>
-                        {effort === 'high' ? 'Deeper reasoning · targets 95% confidence' : 'Faster · lower cost'}
+                        {effort === 'high' ? 'DeepSeek V4 Pro · deeper reasoning · up to ~5 min' : 'DeepSeek Flash · faster · lower cost'}
                       </span>
                     </div>
                     <Button
@@ -830,8 +827,8 @@ export default function Home() {
                     ].map((feat, idx) => (
                       <div key={idx}
                         style={{
-                          background: 'linear-gradient(145deg, rgba(25,21,8,0.55), rgba(14,12,9,0.65))',
-                          border: '1px solid rgba(239,235,221,0.05)',
+                          background: 'var(--surface-card)',
+                          border: '1px solid var(--border-card)',
                           borderRadius: '14px',
                           padding: '20px',
                           transition: 'all 0.22s ease',
@@ -847,7 +844,7 @@ export default function Home() {
                         }}
                         onMouseLeave={e => {
                           const el = e.currentTarget as HTMLDivElement
-                          el.style.borderColor = 'rgba(239,235,221,0.05)'
+                          el.style.borderColor = 'var(--border-card)'
                           el.style.transform = 'translateY(0)'
                           el.style.boxShadow = 'none'
                         }}
@@ -889,14 +886,14 @@ export default function Home() {
                         display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
                         padding: '0 8px', position: 'relative', zIndex: 1,
                       }}>
-                        {/* Step badge — dark circle, teal→tan gradient border, gradient-text number */}
+                        {/* Step badge */}
                         <div style={{
                           width: '48px', height: '48px', borderRadius: '50%',
-                          background: 'linear-gradient(145deg, rgba(25,21,8,0.95), rgba(14,12,9,0.98))',
-                          border: '1px solid rgba(200,205,168,0.18)',
+                          background: 'var(--surface-card)',
+                          border: '1px solid var(--border-card)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           marginBottom: '14px',
-                          boxShadow: '0 0 20px rgba(46,158,130,0.08)',
+                          boxShadow: '0 0 20px rgba(56, 189, 248, 0.08)',
                         }}>
                           <span style={{
                             fontFamily: 'Space Mono, monospace', fontSize: '14px', fontWeight: 700,
@@ -1098,8 +1095,8 @@ export default function Home() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredModels.map(m => (
                   <div key={m.id}
-                    className={`rounded-xl border cursor-pointer transition-all bg-[#0d1a12] p-4
-                      ${openModels[m.id] ? 'border-teal-600/60' : 'border-white/8 hover:border-teal-700/40'}`}
+                    className={`rounded-xl border cursor-pointer transition-all bg-[#0D1524] p-4
+                      ${openModels[m.id] ? 'border-teal-600/60' : 'border-[rgba(56,189,248,0.12)] hover:border-[rgba(56,189,248,0.3)]'}`}
                     onClick={() => setOpenModels(prev => ({ ...prev, [m.id]: !prev[m.id] }))}>
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-base">{m.icon}</span>
@@ -1162,7 +1159,7 @@ export default function Home() {
               </div>
               <div className="space-y-3">
                 {AAVE_CHECKLIST.map((sec, si) => (
-                  <div key={si} className="rounded-xl border border-white/8 bg-[#0d1a12] overflow-hidden">
+                  <div key={si} className="rounded-xl border border-[rgba(56,189,248,0.12)] bg-[#0D1524] overflow-hidden">
                     <button
                       onClick={() => setOpenAaveSecs(p => ({ ...p, [si]: !p[si] }))}
                       className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-colors">
@@ -1275,15 +1272,15 @@ export default function Home() {
               </div>
               <div className="grid grid-cols-3 gap-3 mb-5">
                 {[{ v: '$2.1B', l: 'Total lost 2024' }, { v: '67%', l: 'Logic flaws' }, { v: '41%', l: 'Flash loan involved' }].map(s => (
-                  <div key={s.l} className="bg-white/5 rounded-xl p-4 text-center border border-white/8">
-                    <div className="font-mono text-xl font-bold text-orange-400">{s.v}</div>
+                  <div key={s.l} className="bg-[#0D1524] rounded-xl p-4 text-center border border-[rgba(56,189,248,0.12)]">
+                    <div className="font-mono text-xl font-bold" style={{ color: 'var(--data-cyan)' }}>{s.v}</div>
                     <div className="text-tiny text-white/40 mt-1">{s.l}</div>
                   </div>
                 ))}
               </div>
               <div className="space-y-3">
                 {CHAINLIGHT_INSIGHTS.map((ins, i) => (
-                  <div key={i} className="rounded-xl border border-white/8 bg-[#0d1a12] p-4">
+                  <div key={i} className="rounded-xl border border-[rgba(56,189,248,0.12)] bg-[#0D1524] p-4">
                     <div className="flex items-center gap-3 mb-2">
                       <span className="text-lg">{ins.icon}</span>
                       <span className="text-sm font-medium text-white/90 flex-1">{ins.title}</span>
@@ -1308,7 +1305,7 @@ export default function Home() {
                 <h2 className="text-base font-semibold text-white">Protocol Risk Scoring</h2>
                 <span className="font-mono text-tiny text-white/40">All 17 probability models weighted across 8 dimensions</span>
               </div>
-              <div className="flex items-center gap-5 p-4 rounded-xl border border-white/8 bg-[#0d1a12] mb-5">
+              <div className="flex items-center gap-5 p-4 rounded-xl border border-[rgba(56,189,248,0.12)] bg-[#0D1524] mb-5">
                 <div className={`w-16 h-16 rounded-full border-4 flex items-center justify-center flex-shrink-0
                   ${overall > 75 ? '' : overall > 50 ? 'border-yellow-500' : 'border-red-500'}`}
                   style={overall > 75 ? { borderColor: 'var(--success)' } : undefined}>

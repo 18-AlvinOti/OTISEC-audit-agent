@@ -3,7 +3,7 @@ const COLORS = {
   high: 'var(--stat-high)',
   medium: 'var(--stat-medium)',
   low: 'var(--stat-low)',
-  teal: 'var(--teal-200)',
+  teal: 'var(--data-cyan)',
 } as const
 
 interface Props {
@@ -17,8 +17,8 @@ interface Props {
 export function StatCard({ label, value, color = 'teal', style = {} }: Props) {
   return (
     <div style={{
-      background: 'var(--fill-1)', borderRadius: 'var(--radius-lg)', padding: 12,
-      border: '1px solid var(--border-3)', ...style,
+      background: 'var(--surface-card)', borderRadius: 'var(--radius-lg)', padding: 12,
+      border: '1px solid var(--border-card)', ...style,
     }}>
       <div style={{
         fontFamily: 'var(--font-mono)', fontSize: 'var(--text-micro)',

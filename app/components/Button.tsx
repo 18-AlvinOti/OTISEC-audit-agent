@@ -27,9 +27,9 @@ export function Button({ variant = 'primary', children, icon, disabled, fullWidt
   const variants: Record<Variant, React.CSSProperties> = {
     primary: {
       fontWeight: 700,
-      background: hover && !disabled ? 'var(--teal-800)' : 'var(--teal-900)',
-      color: '#9FE1CB',
-      border: '1px solid var(--border-teal-strong)',
+      background: hover && !disabled ? 'var(--cta-emerald-hover)' : 'var(--cta-emerald)',
+      color: '#060B14',
+      border: '1px solid var(--cta-emerald)',
     },
     ghost: {
       fontWeight: 400,

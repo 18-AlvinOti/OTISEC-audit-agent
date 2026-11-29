@@ -59,7 +59,7 @@ export default function Welcome() {
         />
         <div style={{
           position: 'absolute', inset: 0, zIndex: 1,
-          background: 'linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.35) 40%, rgba(0,0,0,0.75) 100%)',
+          background: 'linear-gradient(180deg, rgba(6,11,20,0.60) 0%, rgba(6,11,20,0.40) 40%, #060B14 100%)',
         }} />
 
         <Link to="/" aria-label="Go to home" style={{
@@ -69,9 +69,9 @@ export default function Welcome() {
         <div style={{ position: 'relative', zIndex: 3, textAlign: 'center', padding: '0 20px', maxWidth: 840, margin: '0 auto', pointerEvents: 'none' }}>
           <div style={{
             display: 'inline-block', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-micro)',
-            letterSpacing: 'var(--tracking-widest)', textTransform: 'uppercase', color: 'var(--teal-400)',
-            border: '1px solid var(--border-teal)', borderRadius: 'var(--radius-full)', padding: '4px 12px', marginBottom: 24,
-            background: 'rgba(0,0,0,0.3)',
+            letterSpacing: 'var(--tracking-widest)', textTransform: 'uppercase', color: 'var(--cta-emerald)',
+            border: '1px solid rgba(16, 185, 129, 0.38)', borderRadius: 'var(--radius-full)', padding: '4px 12px', marginBottom: 24,
+            background: 'rgba(6, 11, 20, 0.65)',
           }}>
             Thragg-oti · OTI SEC LTD.
           </div>
@@ -79,7 +79,7 @@ export default function Welcome() {
           <h1 style={{ fontSize: 48, fontWeight: 800, lineHeight: 1.1, margin: '0 0 20px' }}>
             <span style={{ color: '#fff' }}>Audit smart contracts</span>
             <br />
-            <span style={{ color: 'var(--teal-400)' }}>like an attacker.</span>
+            <span style={{ color: 'var(--cta-emerald)' }}>like an attacker.</span>
           </h1>
 
           <p style={{ fontSize: 'var(--text-base)', color: 'rgba(255,255,255,0.8)', lineHeight: 'var(--leading-relaxed)', maxWidth: 560, margin: '0 auto 32px' }}>
@@ -98,12 +98,12 @@ export default function Welcome() {
           <div style={{
             display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1,
             marginTop: 64, borderRadius: 'var(--radius-lg)', overflow: 'hidden',
-            border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.08)',
+            border: '1px solid var(--border-card)', background: 'var(--border-card)',
             backdropFilter: 'blur(6px)',
           }}>
             {STATS.map(s => (
-              <div key={s.l} style={{ background: 'rgba(0,0,0,0.35)', padding: '20px 12px' }}>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 28, fontWeight: 700, color: 'var(--teal-200)' }}>{s.v}</div>
+              <div key={s.l} style={{ background: 'var(--surface-card)', padding: '20px 12px' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 28, fontWeight: 700, color: 'var(--data-cyan)' }}>{s.v}</div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-micro)', color: 'rgba(255,255,255,0.65)', marginTop: 4, textTransform: 'uppercase', letterSpacing: 'var(--tracking-wider)' }}>
                   {s.l}
                 </div>

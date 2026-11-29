@@ -55,29 +55,27 @@
   --purple:   #7060A8;
   --purple-bg: rgba(112,96,168,0.10);
 
-  /* ── Body gradient — dark navy → lighter sky-blue mix (kept as fallback) */
+  /* ── Sovereign Navy / Slate Blue / Signal Emerald / Precision Cyan */
+  --bg-canvas:         #060B14;
+  --surface-card:      #0D1524;
+  --border-card:       rgba(56, 189, 248, 0.12);
+  --cta-emerald:       #10B981;
+  --cta-emerald-hover: #059669;
+  --data-cyan:         #38BDF8;
+
+  /* ── Body gradient — Deep Sovereign Navy fallback */
   --bg-gradient:
-    radial-gradient(1200px circle at 12% -15%, rgba(96,165,250,0.28), transparent 55%),
-    radial-gradient(900px circle at 115% 10%, rgba(191,219,254,0.14), transparent 55%),
-    linear-gradient(180deg, #060B18 0%, #0E2140 42%, #1E4976 78%, #2E6AA6 100%);
+    radial-gradient(1200px circle at 12% -15%, rgba(56, 189, 248, 0.10), transparent 55%),
+    radial-gradient(900px circle at 115% 10%, rgba(16, 185, 129, 0.06), transparent 55%),
+    #060B14;
 
-  /* ══════════════════════════════════════════════════════
-     SITE BACKGROUND IMAGE — light architectural photo behind
-     translucent "dark glass" panels. A soft dark scrim unifies
-     the page and keeps the existing light text readable.
-     ══════════════════════════════════════════════════════ */
-  --bg-image:
-    linear-gradient(180deg, rgba(10,16,32,0.34) 0%, rgba(8,13,26,0.46) 100%),
-    url('/site-bg.jpg');
-
-  /* ── Backdrop = image; shell surfaces = translucent dark glass */
-  --bg-body:       var(--bg-image);
-  --bg-app:        transparent;            /* let the body image show through the app shell */
-  --bg-nav:        rgba(9,16,33,0.72);
+  /* ── Backdrop & shell surfaces */
+  --bg-body:       var(--bg-canvas);
+  --bg-app:        var(--bg-canvas);
+  --bg-nav:        rgba(6, 11, 20, 0.85);
   --bg-tabs:       var(--cream-bg);       /* cream light chrome */
   --bg-sidebar:    var(--cream-surface);  /* cream light chrome */
-  --surface-card:  rgba(12,25,52,0.66);
-  --surface-track: rgba(16,30,60,0.55);
+  --surface-track: rgba(13, 21, 36, 0.72);
 
   /* Gradient fills used across cards / hero */
   --grad-teal-tan:    linear-gradient(135deg, #2E9E82 0%, #8ABFAB 45%, #EFEBDD 100%);
@@ -97,13 +95,13 @@
   --text-teal-heading: #C8CDA8;
   --text-teal-sub:     #1B7060;
 
-  /* ── Borders (warm tint) */
-  --border-1:           rgba(239,235,221,0.18);
-  --border-2:           rgba(239,235,221,0.12);
-  --border-3:           rgba(239,235,221,0.08);
-  --border-4:           rgba(239,235,221,0.05);
-  --border-teal:        rgba(46,158,130,0.35);
-  --border-teal-strong: rgba(27,112,96,0.5);
+  /* ── Borders (Elevated Slate Blue cyan hairline) */
+  --border-1:           rgba(56, 189, 248, 0.22);
+  --border-2:           var(--border-card);
+  --border-3:           var(--border-card);
+  --border-4:           rgba(56, 189, 248, 0.06);
+  --border-teal:        rgba(16, 185, 129, 0.38);
+  --border-teal-strong: rgba(16, 185, 129, 0.55);
 
   /* ── Fills */
   --fill-1:    rgba(239,235,221,0.06);
@@ -171,12 +169,12 @@
      Defaults below target the DARK work area. Any cream-chrome container sets
      [data-chrome="cream"] to remap these four tokens (see rule after :root),
      so a future re-theme is one selector, not dozens of hardcoded colors. */
-  --brand:          var(--teal-400);
-  --success:        #3FB98A;              /* "safe / audit-ready" — distinct from brand teal */
+  --brand:          var(--cta-emerald);
+  --success:        var(--cta-emerald);    /* Signal Emerald: "Verified / Safe to Deploy / Book Now" */
   --fg:             var(--text-body);
   --fg-muted:       var(--text-3);
   --surface:        var(--surface-card);
-  --surface-border: var(--border-2);
+  --surface-border: var(--border-card);
 
   /* ── Type */
   --font-sans: 'Syne', sans-serif;
@@ -221,11 +219,7 @@
 body {
   font-family: 'Syne', sans-serif;
   background: var(--bg-body);
-  background-repeat: no-repeat;
-  background-position: center center;
-  background-size: cover;
-  background-attachment: fixed;
-  background-color: #0E2140; /* fallback while the image loads */
+  background-color: #060B14;
   color: var(--text-body);
   min-height: 100vh;
 }
