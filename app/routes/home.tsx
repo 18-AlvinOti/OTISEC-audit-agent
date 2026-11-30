@@ -1106,7 +1106,6 @@ export default function Home() {
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="font-mono text-xs font-bold px-3 py-1 rounded-full bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">SELF-SERVE ENGINE V2.2</span>
-                    <span className="font-mono text-xs font-semibold text-[#475569]">~4s Runtime</span>
                   </div>
                   <h3 className="font-display font-bold text-2xl text-[#0B1F3A] mb-2">Automated Sentinel Scan</h3>
                   <p className="text-sm text-[#475569] mb-6">Continuous CI/CD invariant sweeps and instant pre-audit vulnerability discovery across Solidity, Move, Vyper, and Rust.</p>

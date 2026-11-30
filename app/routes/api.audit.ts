@@ -260,17 +260,21 @@ function resolveDeepSeekKey(): { key: string; candidates: string[] } {
 // moderate reasoning_effort so the whole call fits Vercel's 300 s function limit.
 // The response is streamed: if the time budget runs out after the JSON answer has started,
 // the partial answer is returned and repaired downstream by parseTruncatedJson.
-const DEEPSEEK_TIMEOUT_MS = 270_000 // leaves headroom under the 300 s maxDuration below
+// Vercel Hobby caps the whole function at 300 s (maxDuration below). DeepSeek gets everything
+// left of that budget after the Solodit/corpus lookups, minus a reserve for parsing + responding.
+const FUNCTION_BUDGET_MS = 300_000
+const RESPONSE_RESERVE_MS = 8_000
+const DEEPSEEK_MAX_TIMEOUT_MS = FUNCTION_BUDGET_MS - RESPONSE_RESERVE_MS // 292 s
 
 function deepSeekModel(reasoningEffort: 'medium' | 'high') {
   return process.env.DEEPSEEK_MODEL?.trim() || (reasoningEffort === 'high' ? 'deepseek-v4-pro' : 'deepseek-flash')
 }
 
-async function callDeepSeek(apiKey: string, userPrompt: string, reasoningEffort: 'medium' | 'high' = 'medium') {
+async function callDeepSeek(apiKey: string, userPrompt: string, reasoningEffort: 'medium' | 'high' = 'medium', timeoutMs = DEEPSEEK_MAX_TIMEOUT_MS) {
   const model = deepSeekModel(reasoningEffort)
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), DEEPSEEK_TIMEOUT_MS)
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
   let content = ''
 
   try {
@@ -328,7 +332,7 @@ async function callDeepSeek(apiKey: string, userPrompt: string, reasoningEffort:
     if (controller.signal.aborted) {
       if (content.trim()) return content // partial JSON answer — repaired by parseTruncatedJson
       throw new Error(
-        `DeepSeek (${model}) was still reasoning after ${DEEPSEEK_TIMEOUT_MS / 1000}s and had not started its answer — ` +
+        `DeepSeek (${model}) was still reasoning after ${Math.round(timeoutMs / 1000)}s and had not started its answer — ` +
         `try Medium effort or a smaller file`
       )
     }
@@ -608,6 +612,7 @@ function parseTruncatedJson(rawText: string) {
 export const config = { maxDuration: 300 }
 
 export async function action({ request }: Route.ActionArgs) {
+  const startedAt = Date.now()
   await requireAuthApi(request)
 
   try {
@@ -730,12 +735,13 @@ export async function action({ request }: Route.ActionArgs) {
 
     // DeepSeek is the only provider.
     let rawText = ''
+    const deepSeekTimeoutMs = Math.max(30_000, DEEPSEEK_MAX_TIMEOUT_MS - (Date.now() - startedAt))
     try {
-      rawText = await callDeepSeek(deepseekKey, userPrompt, reasoningEffort)
+      rawText = await callDeepSeek(deepseekKey, userPrompt, reasoningEffort, deepSeekTimeoutMs)
     } catch (err) {
       let detail: string
       if (err instanceof Response) detail = (await err.text().catch(() => '')) || `HTTP ${err.status}`
-      else if (err instanceof Error) detail = err.name === 'AbortError' ? `DeepSeek timed out after ${DEEPSEEK_TIMEOUT_MS / 1000}s` : err.message
+      else if (err instanceof Error) detail = err.name === 'AbortError' ? `DeepSeek timed out after ${Math.round(deepSeekTimeoutMs / 1000)}s` : err.message
       else detail = String(err)
       return Response.json({ error: `DeepSeek request failed: ${detail.slice(0, 400)}` }, { status: 502 })
     }

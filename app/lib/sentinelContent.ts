@@ -6,7 +6,7 @@ export type Sev = 'CRITICAL' | 'HIGH' | 'MEDIUM'
 
 export const HERO_METRICS = [
   { value: '2.4M+', label: 'nSLOC Audited', chip: 'AST', tone: 'navy' },
-  { value: '12', label: 'Parallel Agents', chip: '~4s', tone: 'signal' },
+  { value: '12', label: 'Parallel Agents', chip: '12×', tone: 'signal' },
   { value: '99.2%', label: 'Detection Precision', chip: '4-G', tone: 'bullion' },
   { value: '$2.1B', label: 'Exploit Ledger', note: '(67% Logic)', chip: '2024', tone: 'rose' },
 ] as const
