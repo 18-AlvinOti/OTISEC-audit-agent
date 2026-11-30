@@ -6,7 +6,9 @@
 // copyright of the publishing audit firms, so the generated index is NOT committed
 // (see .gitignore) — it is rebuilt from the pinned release at build time.
 //
-// Changes made when adapting the data: filtered to High/Critical findings with released
+// Plain-text mirror of the same release: https://github.com/DicksonWu654/web3-audit-findings
+//
+// Changes made when adapting the data: filtered to Critical/High/Medium findings with released
 // body text, excluding gas/quality/unclassified/consensus-node classes and findings whose
 // only known languages are non-EVM; de-duplicated by (project, title); body text whitespace-
 // collapsed and cut to an excerpt. Every entry keeps its link to the original report.
@@ -36,8 +38,10 @@ const OUT = join(ROOT, 'app/data/findings-index.json')
 const CACHE_DIR = process.env.FINDINGS_CACHE_DIR || join(ROOT, 'node_modules/.cache/web3-audit-corpus')
 const CACHE_FILE = join(CACHE_DIR, `findings-${VERSION}.jsonl.gz`)
 
-const EXCERPT_CHARS = 700
-const KEEP_SEVERITIES = new Set(['critical', 'high'])
+// Medium findings get a shorter excerpt: they widen attack-vector coverage and lead discovery
+// without doubling the index size.
+const EXCERPT_CHARS = { critical: 700, high: 700, medium: 420 }
+const KEEP_SEVERITIES = new Set(Object.keys(EXCERPT_CHARS))
 const DROP_GROUPS = new Set(['gas', 'quality', 'unclassified', 'consensus_node'])
 const EVM_LANGS = new Set(['solidity', 'vyper', 'yul'])
 
@@ -112,7 +116,8 @@ async function build(input) {
     if (seen.has(key)) continue
     seen.add(key)
     const body = r.body_text.replace(/\s+/g, ' ').trim()
-    const excerpt = body.length > EXCERPT_CHARS ? body.slice(0, EXCERPT_CHARS).replace(/\s\S*$/, '') + ' …' : body
+    const max = EXCERPT_CHARS[r.severity]
+    const excerpt = body.length > max ? body.slice(0, max).replace(/\s\S*$/, '') + ' …' : body
     docs.push([
       title.slice(0, 200),
       r.severity,

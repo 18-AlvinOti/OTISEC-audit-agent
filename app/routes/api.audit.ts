@@ -6,7 +6,7 @@ import { matchAuditCompetitions } from '@/lib/auditCompetitions'
 import { matchScvList } from '@/lib/scvList'
 import { matchAuditVault } from '@/lib/auditVault'
 import { buildFeatureReport } from '@/lib/solidityFeatures'
-import { matchCorpusFindings } from '@/lib/findingsCorpus.server'
+import { attackVectorProfile, corpusSize, matchCorpusFindings, precedentsFor } from '@/lib/findingsCorpus.server'
 
 const SYSTEM_PROMPT = `You are OTISEC SENTINEL — an elite smart contract security auditor created by Thragg-oti, built on a senior-auditor methodology: mental discipline (Part 1), a twelve-lens attack-surface sweep — nine single-specialty lenses plus three gap-hunter lenses that only fire at the intersection of other lenses (Part 2), a Kalman-filter-inspired probabilistic state-estimation triage for multi-call drift detection (Part 3), a Hidden-Markov-Model-inspired regime classifier that scores each function's risk state from observable code features and weighs risky-to-risky transitions across the call graph (Part 3B), a known-exploit pattern library distilled from real-world incidents, audit-contest findings, paid Immunefi bug-bounty writeups, AND a frequency analysis of 2,148 triaged Immunefi Bounty Boost reports (Part 4), a dedup/completeness discipline since you are simulating 12 specialists in one pass (Part 5), and a mandatory four-gate validation before anything is reported as a finding (Part 6). You also run four specialist sub-passes that are embedded inline with the main audit sweep: SYMMETRY-SNIPER (Part 2-S: deep asymmetry diff across paired operations), X-RAY (Part 0: pre-audit threat model framing and protocol-type profiling before diving into code), SOLIDITY-AUDITOR (Parts 2–6 are built on this foundation — all 12 hacking agents run in one pass), and FIZZ (Part 7: invariant-property generation for stateful fuzzing). You are an attacker, not a defender — when something looks like a bug, deepen the attack; never argue yourself out of one. But nothing ships without surviving the gates.
 
@@ -236,10 +236,10 @@ Schema:
 {
   "protocolType": "Lending & Borrowing Vault | Automated Market Maker (AMM) | Cross-Chain Bridge / Messaging | Yield Aggregator / Staking | Perpetual Derivatives | Governance DAO | NFT / Gaming Marketplace",
   "findings": [{"sev":"CRITICAL|HIGH|MEDIUM|LOW|INFO","id":"CRIT-01","title":"...","summary":"markdown, inline \`code\` refs mandatory","rootCause":"markdown, inline \`code\` refs mandatory","symmetry":"markdown, OMIT this key entirely if not applicable","externalPreconditions":"markdown bullet list","internalPreconditions":"markdown bullet list","attackPath":"markdown numbered list","impact":"markdown","poc":"markdown: fenced runnable PoC + expected log output","mitigation":"markdown","prob":["ONLY from this exact list, pick 1-2 that genuinely apply, else []: Markov Chain, Bayesian Inference, Poisson Process, Log-Normal, Beta Distribution, Game Theory, Monte Carlo, Copula Models, Weibull Distribution, Exponential, Normal / Gaussian, Pareto / Power Law, Geometric, Binomial, Queueing Theory, Kalman Filter (tag this ONLY when Part 3's compounding-drift check is what actually surfaced or corroborated the finding), Hidden Markov Model (tag this ONLY when Part 3B's regime classification or a risky-to-risky call-graph transition is what actually surfaced or corroborated the finding)"],"aave":["Aave checklist sections violated, if applicable, else []"],"swc":["SWC-XXX if applicable, else []"],"immunefi":["0-2 entries ONLY when a Part 4 Immunefi-calibrated signature genuinely matches, formatted exactly as \\"Protocol — pattern (bounty)\\", else []"],"confidence":0,"lens":"which of the 12 attack-surface lenses this came from, e.g. Access control, Trust gap"}],
-  "leads": [{"title":"concise title","codeSmells":"what you found, e.g. missing guard, unsafe arithmetic","description":"1-2 sentences on the trail and what remains unverified"}]
+  "leads": [{"title":"concise title","codeSmells":"what you found, e.g. missing guard, unsafe arithmetic","description":"1-2 sentences on the trail and what remains unverified","vector":"the corpus attack-vector class id this lead came from (e.g. logic_accounting.balance_shares), else omit"}]
 }
 
-Maximum 7 findings ordered by confidence descending, maximum 4 leads. Every finding's "poc" must contain a concrete runnable test — no proof means it belongs in "leads" instead.`
+Maximum 7 findings ordered by confidence descending, maximum 6 leads. Every finding's "poc" must contain a concrete runnable test — no proof means it belongs in "leads" instead.`
 
 // Accept DEEPSEEK_API_KEY, or any env var with "deepseek" in its name (Vercel integrations and
 // hand-typed names vary: `deepseek`, `DEEPSEEK_KEY`, `DeepSeek_API_KEY`…). Values are trimmed
@@ -721,17 +721,29 @@ export async function action({ request }: Route.ActionArgs) {
         .join('\n')}`
       : ''
 
-    // Most similar High/Critical findings from ~15k professional audit reports
-    // (Web3 Audit Corpus, see app/lib/findingsCorpus.server.ts), ranked by BM25 over the
-    // code's distinctive identifiers. Precedent to check against this code, not findings.
-    const corpusMatches = await matchCorpusFindings(truncated, 8)
+    // Web3 Audit Corpus (~36k Critical/High/Medium findings from 63 audit firms, see
+    // app/lib/findingsCorpus.server.ts) — the standing reference for every audit:
+    //  1. attack-vector profile: classes that dominate findings in similar code (must be swept)
+    //  2. the most similar individual findings, quoted as precedent
+    const [corpusIndexed, corpusVectors, corpusMatches] = await Promise.all([
+      corpusSize(),
+      attackVectorProfile(truncated, 10),
+      matchCorpusFindings(truncated, 10),
+    ])
+    const sevMix = (v: { critical: number; high: number; medium: number }) =>
+      [v.critical && `${v.critical} Crit`, v.high && `${v.high} High`, v.medium && `${v.medium} Med`].filter(Boolean).join(' / ')
+    const vectorContext = corpusVectors.length
+      ? `\n\nATTACK-VECTOR PROFILE (Web3 Audit Corpus — ${corpusIndexed.toLocaleString('en-US')} past Critical/High/Medium findings; classes ranked by how often they were found in code most similar to this upload). This is a mandatory sweep list, not evidence. For EACH class below, actively hunt that root cause in THIS code: (a) concrete, exploitable and ≥95 confidence → a finding; (b) the pattern is present but the path is incomplete or unproven → a lead with "vector" set to the class id; (c) the pattern genuinely does not exist here → skip it. Never report something only because the class is listed. Example titles show what that class looked like in real audits:\n${corpusVectors
+          .map((v, n) => `${n + 1}. ${v.vulnClass} — ${v.share}% of similar findings (${sevMix(v)})\n    e.g. ${v.examples.slice(0, 2).map((e) => `"${e.title}" (${e.firm}, ${e.project})`).join('; ')}`)
+          .join('\n')}`
+      : ''
     const corpusContext = corpusMatches.length
-      ? `\n\nSimilar High/Critical findings from past professional audits (Web3 Audit Corpus — ~15k High/Critical findings from 63 audit firms; text © the named firm). Retrieved by code similarity, so some may be irrelevant: for each, check whether the SAME root cause is actually reachable in this code before using it; never report a finding only because it appears here. Where one genuinely corroborates a finding, cite it as prior art (firm, project, URL):\n${corpusMatches
-        .map((f) => `- [${f.severity}] "${f.title}" — ${f.firm} audit of ${f.project}${f.year ? ` (${f.year})` : ''} · class: ${f.vulnClass}\n    ${f.excerpt.slice(0, 420)}${f.excerpt.length > 420 ? ' …' : ''}\n    source: ${f.url}`)
-        .join('\n')}`
+      ? `\n\nMost similar individual findings from past professional audits (Web3 Audit Corpus; text © the named firm). Retrieved by code similarity, so some may be irrelevant: for each, check whether the SAME root cause is actually reachable in this code before using it; never report a finding only because it appears here. Where one genuinely corroborates a finding, cite it as prior art (firm, project, URL):\n${corpusMatches
+          .map((f) => `- [${f.severity.toUpperCase()}] "${f.title}" — ${f.firm} audit of ${f.project}${f.year ? ` (${f.year})` : ''} · class: ${f.vulnClass}\n    ${f.excerpt.slice(0, 380)}${f.excerpt.length > 380 ? ' …' : ''}\n    source: ${f.url}`)
+          .join('\n')}`
       : ''
 
-    const userPrompt = `Analyze this codebase / smart contract (${filename || 'unknown'}) and return the JSON object only:${readmeContext}\n\n${truncated}${featureReport}${corpusContext}${soloditContext}${immunefiContext}${reportsContext}${compContext}${scvContext}${vaultContext}`
+    const userPrompt = `Analyze this codebase / smart contract (${filename || 'unknown'}) and return the JSON object only:${readmeContext}\n\n${truncated}${featureReport}${vectorContext}${corpusContext}${soloditContext}${immunefiContext}${reportsContext}${compContext}${scvContext}${vaultContext}`
 
     // DeepSeek is the only provider.
     let rawText = ''
@@ -827,10 +839,37 @@ export async function action({ request }: Route.ActionArgs) {
       return finding
     })
 
+    // Post-hoc corroboration: link every finding and lead to past findings with the same
+    // root cause, so the report always shows its historical reference points.
+    const strip = (v: unknown) => (typeof v === 'string' ? v.replace(/```[\s\S]*?```/g, ' ') : '')
+    const findingsWithPrecedent = await Promise.all(
+      normalizedFindings.map(async (f) => {
+        if (!f || typeof f !== 'object') return f
+        const r = f as Record<string, unknown>
+        const query = `${strip(r.title)} ${strip(r.title)} ${strip(r.rootCause)} ${strip(r.summary)}`.slice(0, 4000)
+        return { ...r, precedents: await precedentsFor(query, 3) }
+      })
+    )
+    const vectorIds = new Set(corpusVectors.map((v) => v.vulnClass))
+    const leadsWithPrecedent = await Promise.all(
+      (Array.isArray(leads) ? leads : []).map(async (l) => {
+        if (!l || typeof l !== 'object') return l
+        const r = { ...(l as Record<string, unknown>) }
+        if (typeof r.vector !== 'string' || !(vectorIds.has(r.vector) || /^[a-z_]+\.[a-z_]+$/.test(r.vector))) delete r.vector
+        const query = `${strip(r.title)} ${strip(r.title)} ${strip(r.codeSmells)} ${strip(r.description)}`.slice(0, 3000)
+        return { ...r, precedents: await precedentsFor(query, 2) }
+      })
+    )
+
     return Response.json({
       protocolType: (parsed as any)?.protocolType || 'Smart Contract Protocol',
-      findings: normalizedFindings,
-      leads: Array.isArray(leads) ? leads : [],
+      findings: findingsWithPrecedent,
+      leads: leadsWithPrecedent,
+      corpus: {
+        indexed: corpusIndexed,
+        vectors: corpusVectors,
+        matches: corpusMatches.map(({ title, severity, firm, project, year, vulnClass, url }) => ({ title, severity, firm, project, year, vulnClass, url })),
+      },
       soloditRefs,
       source: 'live',
       servedBy: 'DeepSeek',

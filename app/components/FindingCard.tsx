@@ -4,6 +4,7 @@ import { SevBadge } from './SevBadge'
 import { Tag } from './Tag'
 import { Markdown } from './Markdown'
 import type { Finding } from '@/lib/data'
+import { CorpusPrecedents } from './CorpusPanels'
 
 interface Props {
   finding: Finding
@@ -88,6 +89,7 @@ export default function FindingCard({ finding, index, isLive }: Props) {
           <Section label="Impact"><Markdown content={finding.impact} /></Section>
           <Section label="Proof of concept"><Markdown content={finding.poc} /></Section>
           <Section label="Mitigation"><Markdown content={finding.mitigation} /></Section>
+          <CorpusPrecedents refs={finding.precedents} label="Historical precedent · past audits with the same root cause" />
 
           {(prob.length > 0 || aave.length > 0 || swc.length > 0 || immunefi.length > 0 || finding.lens) && (
             <div>

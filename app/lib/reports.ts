@@ -1,4 +1,4 @@
-import type { Finding, Lead, SoloditRef } from './data'
+import type { CorpusSummary, Finding, Lead, SoloditRef } from './data'
 
 export interface PastReport {
   id: string
@@ -7,6 +7,7 @@ export interface PastReport {
   findings: Finding[]
   leads: Lead[]
   soloditRefs: SoloditRef[]
+  corpus?: CorpusSummary | null
 }
 
 const STORAGE_KEY = 'otisec_past_reports'
