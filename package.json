@@ -10,7 +10,8 @@
     "build": "react-router build",
     "start": "react-router-serve ./build/server/index.js",
     "pretypecheck": "node scripts/build-findings-index.mjs",
-    "typecheck": "react-router typegen && tsc"
+    "typecheck": "react-router typegen && tsc",
+    "audit:local": "node scripts/audit-local.mjs"
   },
   "dependencies": {
     "@react-router/node": "^7.6.0",
