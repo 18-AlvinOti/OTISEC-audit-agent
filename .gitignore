@@ -11,3 +11,6 @@ external/
 
 # Generated from the Web3 Audit Corpus at build time (finding text is publisher-copyrighted)
 app/data/findings-index.json
+
+# Local audit reports (npm run audit:local)
+audit-reports/
