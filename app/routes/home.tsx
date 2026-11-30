@@ -7,7 +7,8 @@ import {
 import FindingCard from '@/components/FindingCard'
 import { ProgressBar } from '@/components/ProgressBar'
 import { Markdown } from '@/components/Markdown'
-import { PROB_MODELS, AAVE_CHECKLIST, VULN_MATRIX, DEMO_FINDINGS, CHAINLIGHT_INSIGHTS, Finding, Lead, SoloditRef } from '@/lib/data'
+import { PROB_MODELS, AAVE_CHECKLIST, VULN_MATRIX, DEMO_FINDINGS, CHAINLIGHT_INSIGHTS, Finding, Lead, SoloditRef, CorpusSummary } from '@/lib/data'
+import { AttackVectorProfile, CorpusPrecedents, vectorLabel } from '@/components/CorpusPanels'
 import { requireAuth } from '@/lib/session.server'
 import { savePastReport } from '@/lib/reports'
 import { SiteNav } from '@/components/SiteNav'
@@ -150,6 +151,7 @@ export default function Home() {
   const [findings, setFindings] = useState<Finding[]>([])
   const [leads, setLeads] = useState<Lead[]>([])
   const [soloditRefs, setSoloditRefs] = useState<SoloditRef[]>([])
+  const [corpus, setCorpus] = useState<CorpusSummary | null>(null)
   const [running, setRunning] = useState(false)
   const [phase, setPhase] = useState(-1)
   const [progress, setProgress] = useState(0)
@@ -223,11 +225,13 @@ export default function Home() {
     setFindings([])
     setLeads([])
     setSoloditRefs([])
+    setCorpus(null)
     setTab('audit')
 
     let liveFindingsResult: Finding[] | null = null
     let liveLeadsResult: Lead[] = []
     let liveSoloditResult: SoloditRef[] = []
+    let liveCorpusResult: CorpusSummary | null = null
     let liveAuditFailed = false
 
     if (!isDemo && files.length > 0) {
@@ -267,6 +271,7 @@ export default function Home() {
               liveFindingsResult = data.findings
               liveLeadsResult = Array.isArray(data.leads) ? data.leads : []
               liveSoloditResult = Array.isArray(data.soloditRefs) ? data.soloditRefs : []
+              liveCorpusResult = data.corpus && Array.isArray(data.corpus.vectors) ? data.corpus : null
               if (data.protocolType) {
                 setDetectedProtocol(data.protocolType)
               }
@@ -301,6 +306,7 @@ export default function Home() {
     setFindings(finalFindings)
     setLeads(live ? liveLeadsResult : [])
     setSoloditRefs(live ? liveSoloditResult : [])
+    setCorpus(live ? liveCorpusResult : null)
     setIsLive(live)
 
     const src = live ? files.map(f => f.name).join(', ') : `demo: ${targetProto}`
@@ -314,6 +320,7 @@ export default function Home() {
         findings: finalFindings,
         leads: liveLeadsResult,
         soloditRefs: liveSoloditResult,
+        corpus: liveCorpusResult,
       })
     }
     findingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -736,7 +743,7 @@ export default function Home() {
                         <div className="mt-8">
                           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                             <h3 className="font-display font-bold text-lg text-[#0B1F3A]">Full Findings Report</h3>
-                            {isLive && <ExportButtons payload={{ filename: files.map(f => f.name).join(', ') || 'audit', findings, leads, soloditRefs }} />}
+                            {isLive && <ExportButtons payload={{ filename: files.map(f => f.name).join(', ') || 'audit', findings, leads, soloditRefs, corpus }} />}
                           </div>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                             {([['Critical', sevCounts.CRITICAL || 0, 'text-[#BE123C]'], ['High', sevCounts.HIGH || 0, 'text-[#B45309]'], ['Medium', sevCounts.MEDIUM || 0, 'text-[#A16207]'], ['Low / Info', (sevCounts.LOW || 0) + (sevCounts.INFO || 0), 'text-[#1D4ED8]']] as [string, number, string][]).map(([l, v, c]) => (
@@ -765,11 +772,15 @@ export default function Home() {
                                 <div className="text-xs font-semibold text-[#92400E] mb-1">{l.title}</div>
                                 <div className="font-mono text-[10px] text-[#B45309] mb-1.5">{l.codeSmells}</div>
                                 <div className="text-xs text-[#334155] leading-relaxed">{l.description}</div>
+                                {l.vector && <div className="mt-1.5 inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-[#FDE68A] text-[#92400E]" title={l.vector}>vector: {vectorLabel(l.vector)}</div>}
+                                {Array.isArray(l.precedents) && l.precedents.length > 0 && <div className="mt-2"><CorpusPrecedents refs={l.precedents} /></div>}
                               </div>
                             ))}
                           </div>
                         </div>
                       )}
+
+                      {hasRun && isLive && <AttackVectorProfile corpus={corpus} />}
 
                       {soloditRefs.length > 0 && (
                         <div className="mt-6">

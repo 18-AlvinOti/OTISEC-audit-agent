@@ -19,12 +19,44 @@ export interface Finding {
   pocValidationError?: string  // populated if the PoC fails a pre-submission compile/run check
   confidence?: number
   lens?: string
+  precedents?: CorpusRef[]     // past audit findings with the same root cause (Web3 Audit Corpus)
 }
 
 export interface Lead {
   title: string
   codeSmells: string
   description: string
+  vector?: string              // corpus attack-vector class this lead came from, when applicable
+  precedents?: CorpusRef[]
+}
+
+/** A finding from the Web3 Audit Corpus (Dickson Wu) — text © the publishing audit firm. */
+export interface CorpusRef {
+  title: string
+  severity: string
+  firm: string
+  project: string
+  year: number | null
+  vulnClass: string
+  url: string
+}
+
+/** A vulnerability class that dominates past findings in code similar to the upload. */
+export interface CorpusVector {
+  vulnClass: string
+  label: string
+  share: number                // % of similarity-weighted matches
+  count: number
+  critical: number
+  high: number
+  medium: number
+  examples: CorpusRef[]
+}
+
+export interface CorpusSummary {
+  indexed: number              // findings in the index (0 = index missing in this deploy)
+  vectors: CorpusVector[]
+  matches: CorpusRef[]
 }
 
 export interface SoloditRef {

@@ -1,12 +1,15 @@
-import type { Finding, Lead, SoloditRef } from './data'
+import type { CorpusRef, CorpusSummary, Finding, Lead, SoloditRef } from './data'
 
 export interface ExportPayload {
   filename: string
   findings: Finding[]
   leads: Lead[]
   soloditRefs: SoloditRef[]
+  corpus?: CorpusSummary | null
   timestamp?: number
 }
+
+const refMd = (r: CorpusRef) => `[${r.severity.toUpperCase()}] [${r.title}](${r.url}) — ${r.firm}, ${r.project}${r.year ? ` (${r.year})` : ''}`
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -82,6 +85,11 @@ export function buildMarkdownReport(payload: ExportPayload): string {
   findings.forEach((f, i) => {
     lines.push(findingToMarkdown(f, i))
     lines.push('')
+    if (Array.isArray(f.precedents) && f.precedents.length > 0) {
+      lines.push('**Historical precedent (Web3 Audit Corpus):**')
+      f.precedents.forEach(r => lines.push(`- ${refMd(r)}`))
+      lines.push('')
+    }
     lines.push('---')
     lines.push('')
   })
@@ -89,7 +97,19 @@ export function buildMarkdownReport(payload: ExportPayload): string {
     lines.push('## Leads for Manual Review')
     lines.push('')
     leads.forEach(l => {
-      lines.push(`- **${l.title}** — ${l.codeSmells} — ${l.description}`)
+      lines.push(`- **${l.title}**${l.vector ? ` \`${l.vector}\`` : ''} — ${l.codeSmells} — ${l.description}`)
+      ;(l.precedents || []).forEach(r => lines.push(`  - precedent: ${refMd(r)}`))
+    })
+    lines.push('')
+  }
+  if (payload.corpus && payload.corpus.vectors.length > 0) {
+    lines.push('## Attack-Vector Profile (Web3 Audit Corpus)')
+    lines.push('')
+    lines.push(`Vulnerability classes most often found in ${payload.corpus.indexed.toLocaleString('en-US')} past audit findings similar to this code. Source: Web3 Audit Corpus, Dickson Wu (metadata CC BY 4.0; finding text © each firm).`)
+    lines.push('')
+    payload.corpus.vectors.forEach(v => {
+      lines.push(`- **${v.label}** (\`${v.vulnClass}\`) — ${v.share}% · ${v.critical}C/${v.high}H/${v.medium}M`)
+      v.examples.slice(0, 2).forEach(r => lines.push(`  - ${refMd(r)}`))
     })
     lines.push('')
   }
