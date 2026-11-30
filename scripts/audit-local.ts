@@ -13,7 +13,7 @@
 // Launched by scripts/audit-local.mjs, which bundles this file with esbuild.
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { AuditError, callDeepSeek, deepSeekModel, finalizeAudit, prepareAudit, resolveDeepSeekKey, type PreparedAudit } from '../app/lib/auditEngine.server'
@@ -152,17 +152,25 @@ function runClaude(o: Options, prepared: PreparedAudit): Promise<ClaudeRun> {
     delete env.ANTHROPIC_API_KEY
     delete env.ANTHROPIC_AUTH_TOKEN
 
+    // Empty scratch folder: no project files, CLAUDE.md or project settings for Claude to pick up.
+    const cwd = mkdtempSync(join(tmpdir(), 'otisec-claude-'))
+    const promptFile = join(cwd, 'system-prompt.txt')
+    writeFileSync(promptFile, prepared.systemPrompt)
+
     const args = [
       '-p',
       '--output-format', 'json',
-      '--system-prompt', prepared.systemPrompt,
-      // Pure analysis: the code is already in the prompt, so no file/shell/web tools.
-      '--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,Read,Glob,Grep,WebFetch,WebSearch,Task,TodoWrite',
-      '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+      '--system-prompt-file', promptFile,
+      // Pure analysis: the code is already in the prompt, so disable every built-in tool…
+      '--tools', '',
+      // …and every MCP server (user, plugin and project configs are all skipped).
+      '--strict-mcp-config',
+      // Skip user-level settings (hooks, plugins) — the scratch folder has no project settings.
+      // Login lives in the keychain/credentials store, not settings, so subscription auth still works.
+      '--setting-sources', 'project',
+      '--no-session-persistence',
     ]
     if (o.model) args.push('--model', o.model)
-
-    const cwd = mkdtempSync(join(tmpdir(), 'otisec-claude-'))
     let child
     try {
       child = spawn(o.claudeBin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -180,6 +188,7 @@ function runClaude(o: Options, prepared: PreparedAudit): Promise<ClaudeRun> {
 
     child.on('error', (err: NodeJS.ErrnoException) => {
       clearTimeout(timer)
+      rmSync(cwd, { recursive: true, force: true })
       reject(new ProviderUnavailable(err.code === 'ENOENT'
         ? `Claude Code CLI not found ("${o.claudeBin}"). Install it and run \`claude\` once to log in.`
         : `could not start Claude Code: ${err.message}`))
@@ -188,10 +197,12 @@ function runClaude(o: Options, prepared: PreparedAudit): Promise<ClaudeRun> {
     child.stderr.on('data', (d: Buffer) => { stderr += d })
     child.on('close', (code: number | null) => {
       clearTimeout(timer)
+      rmSync(cwd, { recursive: true, force: true })
       let res: any
       try { res = JSON.parse(stdout.trim().split('\n').pop() || '') } catch { /* not JSON */ }
       const message = String(res?.result ?? stderr ?? '').trim() || stdout.trim() || `exit code ${code}`
-      if (!res || res.is_error || res.subtype !== 'success') {
+      const ok = res && res.is_error !== true && typeof res.result === 'string' && (res.subtype == null || res.subtype === 'success')
+      if (!ok) {
         // Usage cap, auth or install problems → let auto mode fall back to DeepSeek.
         const unavailable = /usage limit|limit reached|rate.?limit|credit|log ?in|logged in|authenticat|unauthori[sz]ed|api key|invalid.*token|overloaded/i.test(message)
         const err = unavailable ? new ProviderUnavailable(message.slice(0, 400)) : new Error(`Claude run failed: ${message.slice(0, 400)}`)
@@ -236,18 +247,30 @@ async function main() {
   if (readme) log(`  docs      ${readme.length.toLocaleString('en-US')} chars of README`)
 
   const label = o.paths.map((p) => basename(resolve(p))).join(', ')
-  const prepared = await prepareAudit({ code, filename: label, readme, maxChars: o.maxChars })
+  const claudePrepared = await prepareAudit({ code, filename: label, readme, maxChars: o.maxChars })
+  // DeepSeek's context window is smaller than Claude's: rebuild at the website's 80k-char limit.
+  const DEEPSEEK_MAX_CHARS = 80_000
+  let deepseekPrepared: PreparedAudit | null = o.maxChars <= DEEPSEEK_MAX_CHARS || code.length <= DEEPSEEK_MAX_CHARS ? claudePrepared : null
+  const preparedFor = async (p: Provider) => {
+    if (p !== 'deepseek') return claudePrepared
+    deepseekPrepared ??= await prepareAudit({ code, filename: label, readme, maxChars: DEEPSEEK_MAX_CHARS })
+    return deepseekPrepared
+  }
+  const prepared = claudePrepared
   log(`  corpus    ${prepared.corpusIndexed.toLocaleString('en-US')} past findings · top vectors: ${prepared.corpusVectors.slice(0, 3).map((v) => v.label).join(', ') || 'none'}`)
   if (!prepared.corpusIndexed) log(`            (index empty — run: node scripts/build-findings-index.mjs)`)
 
   const order: Provider[] = o.provider === 'auto' ? ['claude', 'deepseek'] : [o.provider]
   let raw: { text: string; model: string; costUsd?: number } | null = null
+  let used: PreparedAudit = claudePrepared
   let servedBy = ''
   for (const p of order) {
     const t0 = Date.now()
     log(`\n▶ ${p === 'claude' ? 'Claude (your subscription, via Claude Code)' : 'DeepSeek API'} — running… (can take several minutes)`)
     try {
-      raw = p === 'claude' ? await runClaude(o, prepared) : await runDeepSeek(o, prepared)
+      used = await preparedFor(p)
+      if (p === 'deepseek' && used !== claudePrepared) log(`  (code truncated to ${DEEPSEEK_MAX_CHARS / 1000}k chars for DeepSeek's context window)`)
+      raw = p === 'claude' ? await runClaude(o, used) : await runDeepSeek(o, used)
       servedBy = p === 'claude' ? 'Claude' : 'DeepSeek'
       log(`  done in ${Math.round((Date.now() - t0) / 1000)}s · ${raw.model}`)
       break
@@ -263,7 +286,7 @@ async function main() {
 
   let result
   try {
-    result = await finalizeAudit(raw.text, prepared)
+    result = await finalizeAudit(raw.text, used)
   } catch (err) {
     const outDir = resolve(o.out)
     mkdirSync(outDir, { recursive: true })
