@@ -60,6 +60,7 @@
   --data-cyan:         var(--ws-navy);   /* metric numerals: navy on light */
 
   --bg-gradient: var(--ws-canvas);
+  --hero-fade:   rgba(244, 246, 249, 0.85);   /* welcome video scrim, just above the canvas */
 
   /* ── Backdrop & shell surfaces */
   --bg-body:       var(--ws-canvas);

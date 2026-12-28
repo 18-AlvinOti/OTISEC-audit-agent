@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Form, Link, useLocation } from 'react-router'
 import { ChevronDown, Lock, LogOut, Menu, ShieldCheck, X } from 'lucide-react'
+import { AppearanceList, ThemeToggle } from '@/components/ThemeTransition'
 import { ENGAGEMENT_EMAIL, onOpenQuote, openQuoteDrawer } from '@/lib/quote'
 
 /** Site pages — shared by the header popover, mobile menu and footer. */
@@ -80,7 +81,7 @@ export function SiteNav() {
             <BrandLockup />
           </Link>
 
-          <nav className="hidden xl:flex items-center gap-6 whitespace-nowrap text-xs font-semibold tracking-wide text-[#334155]">
+          <nav className="hidden xl:flex items-center gap-4 whitespace-nowrap text-xs font-semibold tracking-wide text-[#334155]">
             {SECTION_LINKS.map(l => (
               <a key={l.hash} href={sectionHref(l.hash)} className="hover:text-[#0B1F3A] transition-colors">{l.label}</a>
             ))}
@@ -115,6 +116,9 @@ export function SiteNav() {
                       </a>
                     ))}
                   </div>
+                  <div className="mt-1 pt-1 border-t border-[#D8E0EA]">
+                    <AppearanceList />
+                  </div>
                 </div>
               )}
             </div>
@@ -133,11 +137,14 @@ export function SiteNav() {
               <span className="sm:hidden">Book</span>
             </button>
 
+            {/* Smaller screens get the Appearance list in the menu instead. */}
+            <ThemeToggle className="hidden lg:inline-flex" />
+
             {AUTHED_PATHS.has(pathname) && (
               <Form method="post" action="/logout" className="hidden md:block">
                 <button type="submit" title="Lock session"
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#475569] hover:text-[#BE123C] border border-[#D8E0EA] hover:border-[#FECDD3] bg-white transition-all cursor-pointer">
-                  <LogOut className="w-3.5 h-3.5" /> Lock
+                  <LogOut className="w-3.5 h-3.5" /> <span className="xl:sr-only">Lock</span>
                 </button>
               </Form>
             )}
@@ -163,6 +170,9 @@ export function SiteNav() {
               {REGISTRIES.slice(0, 3).map(r => (
                 <a key={r.href} href={r.href} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-[#F4F6F9] border border-[#D8E0EA]">{r.label} ↗</a>
               ))}
+            </div>
+            <div className="pt-2 border-t border-[#D8E0EA]">
+              <AppearanceList />
             </div>
             {AUTHED_PATHS.has(pathname) && (
               <Form method="post" action="/logout">

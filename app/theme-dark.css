@@ -1,0 +1,170 @@
+/* Dark theme — active while <html> has the `dark` class (set by ThemeTransition.tsx).
+   Components mix design tokens with literal Tailwind colours (`bg-[#F4F6F9]`), so this
+   file overrides both. If you use a new literal colour, add its dark value here. */
+
+html { color-scheme: light; }
+
+html.dark {
+  color-scheme: dark;
+
+  --ws-canvas: #0A111D;
+  --ws-surface: #111C2E;
+  --ws-subtle: #1A2840;
+  --ws-border: #2A3B57;
+  --ws-navy: #E6EDF7;
+  --ws-oxford: #060C17;
+  --ws-slate: #C3CEDD;
+  --ws-muted: #9FB0C6;
+  --bullion-600: #FBBF24;
+  --bullion-700: #FCD34D;
+  --bullion-50: #2A2010;
+  --signal-50: #0C2A24;
+  --teal-50: #0C2A24;
+  --teal-100: #1B5444;
+  --teal-200: #34D399;
+  --teal-400: #34D399;
+  --teal-600: #34D399;
+  --teal-800: #2F5288;
+  --teal-900: #1B3158;
+  --teal-d: #34D399;
+  --teal-bg: #0C2A24;
+  --coral: #FB923C;
+  --coral-bg: #2B1A10;
+  --amber: #FBBF24;
+  --amber-bg: #2A2010;
+  --red: #FB7185;
+  --red-bg: #2F151D;
+  --blue: #93C5FD;
+  --blue-bg: #14233F;
+  --purple: #C4B5FD;
+  --purple-bg: #211A3B;
+  --hero-fade: rgba(10,17,29,0.85);
+  --bg-nav: rgba(17,28,46,0.95);
+  --bg-tabs: #1B3158;
+  --text-muted: #8FA1B8;
+  --text-faint: #8394AB;
+  --border-1: #3A4E6E;
+  --border-teal: #1B5444;
+  --fill-2: #152238;
+  --sev-critical-bg: #2F151D;
+  --sev-critical-text: #FB7185;
+  --sev-critical-border: #6B2436;
+  --sev-high-bg: #2A2010;
+  --sev-high-text: #FBBF24;
+  --sev-high-border: #5E4712;
+  --sev-medium-bg: #28240F;
+  --sev-medium-text: #FDE047;
+  --sev-medium-border: #57500F;
+  --sev-low-bg: #14233F;
+  --sev-low-text: #93C5FD;
+  --sev-low-border: #2B4675;
+  --stat-critical: #FB7185;
+  --stat-high: #FBBF24;
+  --stat-medium: #FDE047;
+  --stat-low: #93C5FD;
+  --tag-teal-bg: #0C2A24;
+  --tag-teal-text: #34D399;
+  --tag-teal-border: #1B5444;
+  --tag-purple-bg: #211A3B;
+  --tag-purple-text: #C4B5FD;
+  --tag-purple-border: #453A75;
+  --tag-amber-bg: #2A2010;
+  --tag-amber-text: #FBBF24;
+  --tag-amber-border: #5E4712;
+  --brand-charcoal: #1B3158;
+  --cream-bg: #111C2E;
+  --success: #34D399;
+}
+
+/* Text */
+html.dark .text-\[\#0B1F3A\] { color: #E6EDF7; }
+html.dark .text-\[\#334155\] { color: #C3CEDD; }
+html.dark .text-\[\#475569\] { color: #9FB0C6; }
+html.dark .text-\[\#64748B\] { color: #8FA1B8; }
+html.dark .text-\[\#B45309\] { color: #FBBF24; }
+html.dark .text-\[\#92400E\] { color: #FCD34D; }
+html.dark .text-\[\#A16207\] { color: #FDE047; }
+html.dark .text-\[\#059669\] { color: #34D399; }
+html.dark .text-\[\#047857\] { color: #34D399; }
+html.dark .text-\[\#065F46\] { color: #6EE7B7; }
+html.dark .text-\[\#BE123C\] { color: #FB7185; }
+html.dark .text-\[\#9F1239\] { color: #FDA4AF; }
+html.dark .text-\[\#1D4ED8\] { color: #93C5FD; }
+html.dark .text-\[\#1E3A8A\] { color: #BFDBFE; }
+html.dark .text-\[\#6D28D9\] { color: #C4B5FD; }
+html.dark .text-\[\#5B21B6\] { color: #C4B5FD; }
+
+/* Surfaces */
+html.dark .bg-white { background-color: #111C2E; }
+html.dark .bg-white\/95 { background-color: rgba(17, 28, 46, 0.95); }
+html.dark .bg-\[\#F4F6F9\] { background-color: #0D1625; }
+html.dark .bg-\[\#EAEFF5\] { background-color: #1A2840; }
+html.dark .bg-\[\#0B1F3A\] { background-color: #1B3158; }
+html.dark .bg-\[\#ECFDF5\] { background-color: #0C2A24; }
+html.dark .bg-\[\#FFFBEB\] { background-color: #2A2010; }
+html.dark .bg-\[\#FFF1F2\] { background-color: #2F151D; }
+html.dark .bg-\[\#EFF6FF\] { background-color: #14233F; }
+html.dark .bg-\[\#FEFCE8\] { background-color: #28240F; }
+html.dark .bg-\[\#F5F3FF\] { background-color: #211A3B; }
+html.dark .bg-\[\#0A1628\] { background-color: #060C17; }
+html.dark .bg-\[\#0F213C\] { background-color: #0F1B30; }
+html.dark .bg-\[\#0B1F3A\]\/60 { background-color: rgba(2, 6, 12, 0.7); }
+html.dark .bg-\[\#0B1F3A\]\/65 { background-color: rgba(2, 6, 12, 0.7); }
+
+/* Borders */
+html.dark .border-\[\#D8E0EA\] { border-color: #2A3B57; }
+html.dark .border-\[\#0B1F3A\] { border-color: #5F7FB0; }
+html.dark .border-\[\#A7F3D0\] { border-color: #1B5444; }
+html.dark .border-\[\#FDE68A\] { border-color: #5E4712; }
+html.dark .border-\[\#FECDD3\] { border-color: #6B2436; }
+html.dark .border-\[\#BFDBFE\] { border-color: #2B4675; }
+html.dark .border-\[\#FEF08A\] { border-color: #57500F; }
+html.dark .border-\[\#DDD6FE\] { border-color: #453A75; }
+html.dark .divide-\[\#D8E0EA\] > :not([hidden]) ~ :not([hidden]) { border-color: #2A3B57; }
+html.dark .placeholder-\[\#64748B\]::placeholder { color: #8FA1B8; }
+
+/* Interactive states */
+html.dark .hover\:text-\[\#0B1F3A\]:hover { color: #FFFFFF; }
+html.dark .hover\:text-\[\#BE123C\]:hover { color: #FB7185; }
+html.dark .hover\:text-\[\#B45309\]:hover { color: #FBBF24; }
+html.dark .hover\:text-\[\#92400E\]:hover { color: #FCD34D; }
+html.dark .hover\:bg-\[\#EAEFF5\]:hover { background-color: #22334F; }
+html.dark .hover\:bg-\[\#F4F6F9\]:hover { background-color: #1A2840; }
+html.dark .hover\:bg-\[\#F8FAFC\]:hover { background-color: #152238; }
+html.dark .hover\:bg-\[\#0B1F3A\]:hover { background-color: #27477D; }
+html.dark .hover\:bg-\[\#14325B\]:hover { background-color: #27477D; }
+html.dark .hover\:bg-\[\#D1FAE5\]:hover { background-color: #123B32; }
+html.dark .hover\:border-\[\#0B1F3A\]:hover { border-color: #7E9CCB; }
+html.dark .hover\:border-\[\#FECDD3\]:hover { border-color: #6B2436; }
+html.dark .group:hover .group-hover\:bg-\[\#14325B\] { background-color: #27477D; }
+html.dark .focus\:border-\[\#0B1F3A\]:focus { border-color: #7E9CCB; }
+
+/* Classes from app.css */
+html.dark body { background-color: var(--ws-canvas); }
+html.dark ::selection { background: #27477D; }
+html.dark .bg-ledger-grid {
+  background-image:
+    linear-gradient(to right, rgba(159, 176, 198, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(159, 176, 198, 0.05) 1px, transparent 1px);
+}
+html.dark .hero-ambient { background-color: var(--ws-canvas); }
+html.dark .hero-ambient::before {
+  background: radial-gradient(ellipse 68% 45% at 50% 0%, rgba(95, 127, 176, 0.14) 0%, rgba(251, 191, 36, 0.04) 45%, transparent 80%);
+}
+html.dark .institutional-card { background-color: #111C2E; border-color: #2A3B57; box-shadow: 0 6px 24px -8px rgba(0, 0, 0, 0.5); }
+html.dark .institutional-card:hover { border-color: #5F7FB0; box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.6); }
+html.dark .shadow-workbench { box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.6), 0 0 0 1px #2A3B57; }
+html.dark .dropzone-dashed:not(:hover, .drag-over) {
+  background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='rgba(159, 176, 198, 0.45)' stroke-width='1.5' stroke-dasharray='8%2c 8' stroke-dashoffset='0' stroke-linecap='round'/%3e%3c/svg%3e");
+}
+html.dark .dropzone-dashed:is(:hover, .drag-over) { background-color: #2A2010; }
+html.dark ::-webkit-scrollbar-track { background: #0D1625; }
+html.dark ::-webkit-scrollbar-thumb { background: #3A4E6E; }
+html.dark ::-webkit-scrollbar-thumb:hover { background: #5F7FB0; }
+
+/* Circular reveal: replace the browser's default cross-fade; the clip-path is animated in JS. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after { transition: none !important; }

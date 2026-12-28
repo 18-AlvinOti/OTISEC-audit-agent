@@ -59,7 +59,7 @@ export default function Welcome() {
         />
         <div style={{
           position: 'absolute', inset: 0, zIndex: 1,
-          background: 'linear-gradient(180deg, rgba(11,31,58,0.62) 0%, rgba(11,31,58,0.45) 45%, rgba(244,246,249,0.85) 82%, #F4F6F9 100%)',
+          background: 'linear-gradient(180deg, rgba(11,31,58,0.62) 0%, rgba(11,31,58,0.45) 45%, var(--hero-fade) 82%, var(--ws-canvas) 100%)',
         }} />
 
         <Link to="/" aria-label="Go to home" style={{
