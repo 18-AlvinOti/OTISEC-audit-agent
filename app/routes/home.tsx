@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useMemo } from 'react'
 import { useDropzone } from 'react-dropzone'
 import {
   AlertTriangle, Anchor, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Copy,
-  ExternalLink, FileText, Scale, Search, Upload, X, Zap,
+  ExternalLink, FileText, FolderOpen, Scale, Search, Upload, X, Zap,
 } from 'lucide-react'
 import FindingCard from '@/components/FindingCard'
 import { ProgressBar } from '@/components/ProgressBar'
@@ -12,11 +12,13 @@ import { AttackVectorProfile, CorpusPrecedents, vectorLabel } from '@/components
 import { requireAuth } from '@/lib/session.server'
 import { savePastReport } from '@/lib/reports'
 import { AnimatedText } from '@/components/AnimatedText'
+import { FloatingParticles } from '@/components/FloatingParticles'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 import { PastReportsList } from '@/components/PastReportsList'
 import { ExportButtons } from '@/components/ExportButtons'
-import { classifyFiles, relativeName } from '@/lib/scopeFilter'
+import { FileTree } from '@/components/FileTree'
+import { AUDIT_CHAR_LIMIT, classifyFiles, classifyPath } from '@/lib/scopeFilter'
 import { openQuoteDrawer } from '@/lib/quote'
 import {
   HERO_METRICS, GATES, PROTOCOL_STRIP, FEATURED_REPORTS, CAPABILITIES, SELF_SERVE_FEATURES, RETAINER_FEATURES,
@@ -30,6 +32,21 @@ export function meta(_: Route.MetaArgs) {
     { name: 'description', content: 'Institutional-grade smart contract security: a 12-lens business-logic sweep with mandatory 4-gate validation, Foundry PoCs, Bayesian risk scoring and full manual audit retainers.' },
   ]
 }
+
+/** Dependency, build and system files that are never worth listing. */
+const SKIPPED_PATH = /(^|\/)(\.git|node_modules|target|build|__MACOSX)\/|(^|\/)\.DS_Store$/
+
+/** Path within the chosen folder. Browsers keep it separate from `name`, which is only the last part. */
+const uploadPath = (file: File) =>
+  (file.webkitRelativePath || (file as File & { path?: string }).path || file.name).replace(/^(\.?\/)+/, '')
+
+/** Files ticked by default: contract sources and interfaces, or everything if there are none. */
+function recommendedPaths(files: File[]): string[] {
+  const inScope = files.filter(f => classifyPath(f.name) !== 'excluded')
+  return (inScope.length > 0 ? inScope : files).map(f => f.name)
+}
+
+const fileHeader = (name: string) => `// ===== FILE: ${name} =====\n`
 
 async function processUploadedFiles(rawFiles: File[]): Promise<{ codeFiles: File[]; readmeText: string }> {
   const codeFiles: File[] = []
@@ -50,17 +67,7 @@ async function processUploadedFiles(rawFiles: File[]): Promise<{ codeFiles: File
           const zipEntry = zip.files[relativePath]
           if (zipEntry.dir) continue
 
-          // Skip hidden directories and system files
-          if (
-            relativePath.includes('/.git/') ||
-            relativePath.includes('/node_modules/') ||
-            relativePath.includes('/target/') ||
-            relativePath.includes('/build/') ||
-            relativePath.startsWith('__MACOSX/') ||
-            relativePath.includes('/.DS_Store')
-          ) {
-            continue
-          }
+          if (SKIPPED_PATH.test(relativePath)) continue
 
           const baseName = relativePath.split('/').pop() || ''
           const baseNameLower = baseName.toLowerCase()
@@ -86,13 +93,15 @@ async function processUploadedFiles(rawFiles: File[]): Promise<{ codeFiles: File
       continue
     }
 
-    // 2. Handle Standalone Files & READMEs
+    // 2. Handle standalone files, folder contents & READMEs
+    const path = uploadPath(rawFile)
+    if (SKIPPED_PATH.test(path)) continue
     const ext = nameLower.split('.').pop() || ''
-    if (nameLower === 'readme.md' || nameLower === 'readme.txt' || nameLower === 'readme' || nameLower.startsWith('readme')) {
+    if (nameLower.startsWith('readme')) {
       const txt = await rawFile.text()
-      readmeText += `\n\n--- [README: ${rawFile.name}] ---\n${txt}`
+      readmeText += `\n\n--- [README: ${path}] ---\n${txt}`
     } else if (SUPPORTED_EXTS.has(ext) || ext === 'md') {
-      codeFiles.push(rawFile)
+      codeFiles.push(new File([rawFile], path, { type: rawFile.type }))
     }
   }
 
@@ -170,24 +179,28 @@ export default function Home() {
   const findingsRef = useRef<HTMLDivElement>(null)
 
   const [effort, setEffort] = useState<'medium' | 'high'>('high')
-  // Audit-scope filtering (shared with the pipeline via lib/scopeFilter).
-  const [forceInclude, setForceInclude] = useState<Set<string>>(new Set())
-  const [showExcluded, setShowExcluded] = useState(false)
-  const [showScopeFiles, setShowScopeFiles] = useState(false)
+  // Paths ticked in the file tree — exactly what the audit sends.
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  // Names from the last live run, so its exports stay correct if the ticks change afterwards.
+  const [auditedNames, setAuditedNames] = useState('')
+  const folderInputRef = useRef<HTMLInputElement>(null)
   const [readmeText, setReadmeText] = useState<string>('')
   const [showReadmePreview, setShowReadmePreview] = useState<boolean>(false)
 
-  const onDrop = useCallback(async (accepted: File[], fileRejections: any[]) => {
-    const allDroppedFiles = [...accepted, ...fileRejections.map(r => r.file)]
-    const { codeFiles, readmeText: extractedReadme } = await processUploadedFiles(allDroppedFiles)
+  const addFiles = useCallback(async (rawFiles: File[]) => {
+    const { codeFiles, readmeText: extractedReadme } = await processUploadedFiles(rawFiles)
     setFiles(prev => {
       const names = new Set(prev.map(f => f.name))
       return [...prev, ...codeFiles.filter(f => !names.has(f.name))]
     })
+    setSelected(prev => new Set([...prev, ...recommendedPaths(codeFiles)]))
     if (extractedReadme) {
       setReadmeText(prev => (prev ? `${prev}\n\n${extractedReadme}` : extractedReadme))
     }
   }, [])
+
+  const onDrop = useCallback((accepted: File[], fileRejections: any[]) =>
+    addFiles([...accepted, ...fileRejections.map(r => r.file)]), [addFiles])
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -204,7 +217,11 @@ export default function Home() {
     multiple: true,
   })
 
-  const removeFile = (i: number) => setFiles(prev => prev.filter((_, idx) => idx !== i))
+  const setIncluded = (paths: string[], include: boolean) => setSelected(prev => {
+    const next = new Set(prev)
+    for (const path of paths) include ? next.add(path) : next.delete(path)
+    return next
+  })
 
   const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -218,7 +235,9 @@ export default function Home() {
     if (running) return
     const targetProto = demoProto || proto
     const isDemo = !files.length || !!demoProto
-    if (demoProto) { setProto(demoProto); setFiles([]); setReadmeText('') }
+    if (demoProto) { setProto(demoProto); setFiles([]); setSelected(new Set()); setReadmeText('') }
+    const fileNames = selectedFiles.map(f => f.name).join(', ')
+    if (!isDemo) setAuditedNames(fileNames)
 
     setRunning(true)
     setHasRun(true)
@@ -242,12 +261,7 @@ export default function Home() {
         if (i === 1) {
           // Call API on phase 2
           try {
-            // Only send audit-relevant, in-scope files to the model (drops test/mock/tooling/vendor).
-            const scopedFiles = scope.inScope.length > 0 ? scope.inScope : files
-            const allCode = await Promise.all(scopedFiles.map(async f => {
-              const txt = await f.text()
-              return `// ===== FILE: ${f.name} =====\n${txt}`
-            }))
+            const allCode = await Promise.all(selectedFiles.map(async f => fileHeader(f.name) + await f.text()))
             const combinedCode = allCode.join('\n\n')
 
             const res = await fetch('/api/audit', {
@@ -255,7 +269,7 @@ export default function Home() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 code: combinedCode,
-                filename: scopedFiles.map(f => f.name).join(', '),
+                filename: fileNames,
                 readme: readmeText,
                 effort,
               }),
@@ -310,14 +324,14 @@ export default function Home() {
     setCorpus(live ? liveCorpusResult : null)
     setIsLive(live)
 
-    const src = live ? files.map(f => f.name).join(', ') : `demo: ${targetProto}`
+    const src = live ? fileNames : `demo: ${targetProto}`
     setAuditMeta(live && liveAuditFailed ? `Audit failed · ${src}` : `${finalFindings.length} findings · ${src}`)
     setRunning(false)
 
     // Only real, successful audits get saved to Past Reports.
     if (live && !liveAuditFailed) {
       savePastReport({
-        filename: files.map(f => f.name).join(', ') || 'unknown',
+        filename: fileNames || 'unknown',
         findings: finalFindings,
         leads: liveLeadsResult,
         soloditRefs: liveSoloditResult,
@@ -326,6 +340,23 @@ export default function Home() {
     }
     findingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+
+  // Sources first, then interfaces: the audit reads files in this order until it hits its limit.
+  const scope = useMemo(() => classifyFiles(files), [files])
+  const selectedFiles = useMemo(
+    () => [...scope.inScope, ...scope.excluded].filter(f => selected.has(f.name)),
+    [scope, selected],
+  )
+  // Bytes stand in for characters, which is close enough for source code.
+  const { selectedChars, cutOff } = useMemo(() => {
+    let total = 0
+    let cut = 0
+    for (const f of selectedFiles) {
+      total += fileHeader(f.name).length + f.size + 2
+      if (total - 2 > AUDIT_CHAR_LIMIT) cut++
+    }
+    return { selectedChars: total, cutOff: cut }
+  }, [selectedFiles])
 
   const sevCounts = findings.reduce((acc, f) => {
     const s = f.sev || 'INFO'
@@ -349,16 +380,6 @@ export default function Home() {
 
   // Recompute each dimension from live findings' "prob" tags so every one of the 17
   // probability models genuinely contributes to the score when it fires on a real finding.
-  // Classify uploaded files into audit scope (source/interfaces) vs excluded (test/mock/tooling/vendor).
-  const scope = useMemo(() => classifyFiles(files, forceInclude), [files, forceInclude])
-  const toggleInclude = useCallback((name: string) => {
-    setForceInclude(prev => {
-      const next = new Set(prev)
-      next.has(name) ? next.delete(name) : next.add(name)
-      return next
-    })
-  }, [])
-
   const scoreDims = (isLive && findings.length > 0)
     ? SCORE_DIMS.map(dim => {
       const hits = findings.filter(f => (f.prob || []).some(p => dim.models.includes(p)))
@@ -446,7 +467,8 @@ export default function Home() {
 
         {/* ══ HERO + WORKBENCH ══ */}
         <section className="relative pt-10 pb-16 sm:pt-14 sm:pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#D8E0EA]">
-          <div className="max-w-6xl mx-auto">
+          <FloatingParticles className="inset-x-0 top-0 h-[720px] max-h-full" />
+          <div className="relative max-w-6xl mx-auto">
             <div className="text-center max-w-4xl mx-auto mb-10">
               <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#D8E0EA] shadow-sm mb-5">
                 <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse-live" />
@@ -516,11 +538,11 @@ export default function Home() {
                         <div>
                           <div className="font-display font-bold text-base sm:text-lg text-[#0B1F3A]">
                             {files.length > 0
-                              ? `${scope.inScope.length} file${scope.inScope.length === 1 ? '' : 's'} in scope · ready to audit`
+                              ? `${selectedFiles.length} of ${files.length} file${files.length === 1 ? '' : 's'} selected`
                               : isDragActive ? 'Drop to add files' : 'Drop .zip archive or .sol .move .vy .rs .go files'}
                           </div>
                           <div className="text-xs sm:text-sm text-[#475569] mt-0.5">
-                            Automatic protocol discovery &amp; scope filtering — or click to browse
+                            {files.length > 0 ? 'Drop or browse to add more' : 'Automatic protocol discovery & scope filtering — or click to browse'}
                           </div>
                         </div>
                       </div>
@@ -531,54 +553,44 @@ export default function Home() {
                       </div>
                     </div>
 
-                    {/* Scope summary */}
+                    <div className="mt-2 text-center">
+                      <input ref={folderInputRef} type="file" hidden {...{ webkitdirectory: '' }}
+                        onChange={e => { addFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
+                      <button type="button" disabled={running} onClick={() => folderInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#475569] hover:text-[#B45309] cursor-pointer disabled:opacity-50">
+                        <FolderOpen className="w-3.5 h-3.5" /> Or choose a whole folder
+                      </button>
+                    </div>
+
+                    {/* File picker */}
                     {files.length > 0 && (
                       <div className="mt-4 rounded-xl border border-[#D8E0EA] bg-white p-4">
-                        <div className="flex items-center flex-wrap gap-2">
-                          <span className="font-mono text-xs text-[#0B1F3A]">
-                            <strong>{scope.inScope.length}</strong> in scope<span className="text-[#64748B]"> · {scope.excluded.length} excluded</span>
-                          </span>
-                          {scope.langBreakdown.map(l => (
-                            <span key={l.ext} className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]">{l.ext} {l.count}</span>
-                          ))}
-                          <button type="button" onClick={() => setShowScopeFiles(v => !v)} className="font-mono text-[11px] text-[#475569] hover:text-[#B45309] flex items-center gap-1">
-                            {showScopeFiles ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-                            {showScopeFiles ? 'Hide files' : 'Show files'}
-                          </button>
-                          {scope.excluded.length > 0 && (
-                            <button type="button" onClick={() => setShowExcluded(v => !v)} className="font-mono text-[11px] text-[#475569] hover:text-[#B45309] flex items-center gap-1">
-                              {showExcluded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-                              Excluded ({scope.excluded.length})
-                            </button>
-                          )}
-                          <button type="button" onClick={() => { setFiles([]); setReadmeText(''); setForceInclude(new Set()) }}
-                            className="ml-auto font-mono text-[11px] text-[#475569] hover:text-[#BE123C]">Clear</button>
+                        <div className="flex items-center flex-wrap gap-x-3 gap-y-2 font-mono text-[11px] text-[#475569]">
+                          <strong className="text-xs text-[#0B1F3A]">Choose files to audit</strong>
+                          <span>{Math.ceil(selectedChars / 1000)}k of {AUDIT_CHAR_LIMIT / 1000}k characters</span>
+                          <div className="ml-auto flex flex-wrap gap-3">
+                            {([
+                              ['Recommended', () => setSelected(new Set(recommendedPaths(files)))],
+                              ['All', () => setSelected(new Set(files.map(f => f.name)))],
+                              ['None', () => setSelected(new Set())],
+                            ] as [string, () => void][]).map(([label, choose]) => (
+                              <button key={label} type="button" disabled={running} onClick={choose} className="hover:text-[#B45309] cursor-pointer disabled:opacity-50">{label}</button>
+                            ))}
+                            <button type="button" disabled={running} onClick={() => { setFiles([]); setSelected(new Set()); setReadmeText('') }}
+                              className="hover:text-[#BE123C] cursor-pointer disabled:opacity-50">Clear</button>
+                          </div>
                         </div>
-                        {showScopeFiles && (
-                          <div className="mt-3 max-h-60 overflow-y-auto rounded-lg bg-[#F4F6F9] border border-[#D8E0EA] p-2 font-mono text-[11px]">
-                            {scope.byFolder.map(group => (
-                              <div key={group.folder} className="mb-1">
-                                {scope.byFolder.length > 1 && <div className="uppercase tracking-wider text-[10px] text-[#64748B] px-1">{group.folder} ({group.files.length})</div>}
-                                {group.files.map(f => (
-                                  <div key={f.name} className="flex items-center gap-2 py-0.5 px-1" title={f.name}>
-                                    <span className="text-[#059669] shrink-0">.{f.name.split('.').pop()}</span>
-                                    <span className="truncate flex-1 text-[#334155]">{relativeName(f.name, group.folder)}</span>
-                                    <button type="button" onClick={() => removeFile(files.indexOf(f))} className="text-[#94A3B8] hover:text-[#BE123C] shrink-0" aria-label={`Remove ${f.name}`}><X className="w-3 h-3" /></button>
-                                  </div>
-                                ))}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {showExcluded && scope.excluded.length > 0 && (
-                          <div className="mt-3 max-h-48 overflow-y-auto rounded-lg border border-[#D8E0EA] p-2 font-mono text-[11px]">
-                            {scope.excluded.map(f => (
-                              <div key={f.name} className="flex items-center gap-2 py-0.5 px-1" title={f.name}>
-                                <span className="truncate flex-1 text-[#64748B]">{f.name}</span>
-                                <button type="button" onClick={() => toggleInclude(f.name)} className="px-1.5 rounded border border-[#D8E0EA] text-[#B45309] shrink-0">+ include</button>
-                              </div>
-                            ))}
-                          </div>
+                        <div className="mt-3 max-h-80 overflow-y-auto rounded-lg bg-[#F4F6F9] border border-[#D8E0EA] p-2">
+                          <FileTree files={files} selected={selected} onChange={setIncluded} disabled={running} />
+                        </div>
+                        {cutOff > 0 && (
+                          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-xs text-[#92400E]">
+                            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                            <span>
+                              Too much code for one audit: {cutOff} of the {selectedFiles.length} selected file{selectedFiles.length === 1 ? '' : 's'} won't be read in full.
+                              {selectedFiles.length > 1 && ' Untick some and audit them in a separate run.'}
+                            </span>
+                          </p>
                         )}
                       </div>
                     )}
@@ -619,8 +631,8 @@ export default function Home() {
                           {effort === 'high' ? 'DeepSeek V4 Pro · deeper reasoning · up to ~5 min' : 'DeepSeek Flash · faster · lower cost'}
                         </span>
                       </div>
-                      <button type="button" disabled={files.length === 0 || running} onClick={() => runAudit()}
-                        title={files.length === 0 ? 'Upload contract files first — or try a preset below' : undefined}
+                      <button type="button" disabled={selectedFiles.length === 0 || running} onClick={() => runAudit()}
+                        title={files.length === 0 ? 'Upload contract files first — or try a preset below' : selectedFiles.length === 0 ? 'Tick at least one file to audit' : undefined}
                         className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-xs sm:text-sm bg-[#059669] hover:bg-[#047857] text-white shadow-signal transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#059669]">
                         {running ? <span className="spinner">⬡</span> : <Zap className="w-4 h-4" strokeWidth={2.5} />}
                         <span>{running ? 'Running audit…' : 'Run OTISEC Audit'}</span>
@@ -744,7 +756,7 @@ export default function Home() {
                         <div className="mt-8">
                           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                             <h3 className="font-display font-bold text-lg text-[#0B1F3A]">Full Findings Report</h3>
-                            {isLive && <ExportButtons payload={{ filename: files.map(f => f.name).join(', ') || 'audit', findings, leads, soloditRefs, corpus }} />}
+                            {isLive && <ExportButtons payload={{ filename: auditedNames || 'audit', findings, leads, soloditRefs, corpus }} />}
                           </div>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                             {([['Critical', sevCounts.CRITICAL || 0, 'text-[#BE123C]'], ['High', sevCounts.HIGH || 0, 'text-[#B45309]'], ['Medium', sevCounts.MEDIUM || 0, 'text-[#A16207]'], ['Low / Info', (sevCounts.LOW || 0) + (sevCounts.INFO || 0), 'text-[#1D4ED8]']] as [string, number, string][]).map(([l, v, c]) => (

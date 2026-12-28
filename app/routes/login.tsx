@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon'
 import { BrandMark } from '@/components/BrandMark'
 import { Input } from '@/components/Input'
 import { Button } from '@/components/Button'
+import { FloatingParticles } from '@/components/FloatingParticles'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 
@@ -54,6 +55,7 @@ export default function Login() {
       flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '64px 16px', position: 'relative', overflow: 'hidden',
     }}>
+      <FloatingParticles />
       {/* Brand watermark — reserved for this gate screen only, not product chrome */}
       <img
         src="/otisec-mark.png" alt=""
