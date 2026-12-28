@@ -1,3 +1,4 @@
+import { AnimatedText } from './AnimatedText'
 import { useEffect, useState } from 'react'
 import { getPastReports, deletePastReport, clearPastReports, type PastReport } from '@/lib/reports'
 import { SevBadge } from './SevBadge'
@@ -30,7 +31,7 @@ export function PastReportsList() {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 }}>
-        <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-strong)' }}>Past Reports</h2>
+        <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-strong)' }}><AnimatedText>Past Reports</AnimatedText></h2>
         {reports.length > 0 && (
           <Button variant="ghost-danger" onClick={clearAll} style={{ fontSize: 'var(--text-tiny)', padding: '5px 12px' }}>
             Clear all

@@ -11,6 +11,7 @@ import { PROB_MODELS, AAVE_CHECKLIST, VULN_MATRIX, DEMO_FINDINGS, CHAINLIGHT_INS
 import { AttackVectorProfile, CorpusPrecedents, vectorLabel } from '@/components/CorpusPanels'
 import { requireAuth } from '@/lib/session.server'
 import { savePastReport } from '@/lib/reports'
+import { AnimatedText } from '@/components/AnimatedText'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 import { PastReportsList } from '@/components/PastReportsList'
@@ -454,8 +455,8 @@ export default function Home() {
                 </span>
               </div>
               <h1 className="font-display font-semibold text-4xl sm:text-5xl lg:text-[58px] tracking-tight text-[#0B1F3A] leading-[1.08] mb-4">
-                Institutional-Grade Smart Contract Security.
-                <span className="block italic font-medium text-[#B45309] mt-1">Validated Like an Attacker.</span>
+                <AnimatedText>Institutional-Grade Smart Contract Security.</AnimatedText>
+                <span className="block italic font-medium text-[#B45309] mt-1"><AnimatedText startIndex={4}>Validated Like an Attacker.</AnimatedText></span>
               </h1>
               <p className="max-w-2xl mx-auto text-sm sm:text-base text-[#334155] leading-relaxed">
                 A <strong className="text-[#0B1F3A] font-semibold">12-lens business-logic sweep</strong> with{' '}
@@ -1049,7 +1050,7 @@ export default function Home() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
               <div>
                 <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#B45309] mb-2">Institutional Audit Archive</div>
-                <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight">Featured Gate-Validated Audit Reports</h2>
+                <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight"><AnimatedText>Featured Gate-Validated Audit Reports</AnimatedText></h2>
               </div>
               <p className="text-sm text-[#475569] max-w-md">Real business-logic vulnerabilities isolated and proven with executable Foundry PoCs prior to institutional capital deployment.</p>
             </div>
@@ -1082,7 +1083,7 @@ export default function Home() {
           <div className="max-w-6xl mx-auto">
             <div className="text-center max-w-2xl mx-auto mb-14">
               <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#059669] mb-2">Adversarial Detection Suite</div>
-              <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight mb-3">Core Security Capabilities</h2>
+              <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight mb-3"><AnimatedText>Core Security Capabilities</AnimatedText></h2>
               <p className="text-sm sm:text-base text-[#475569]">Six specialized static, symbolic, and probabilistic analyzers built to catch complex DeFi business-logic exploits.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1109,7 +1110,7 @@ export default function Home() {
           <div className="max-w-6xl mx-auto">
             <div className="text-center max-w-2xl mx-auto mb-14">
               <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#B45309] mb-2">Engagement Models</div>
-              <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight mb-3">Automated Pre-Audit Triage or Full Manual Retainer</h2>
+              <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight mb-3"><AnimatedText>Automated Pre-Audit Triage or Full Manual Retainer</AnimatedText></h2>
               <p className="text-sm sm:text-base text-[#475569]">Start with instant V2.2 invariant scanning during development, then lock in a dedicated senior security team before institutional capital deployment.</p>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
