@@ -2,6 +2,9 @@
 // so the model stops receiving test/mock/tooling/vendor junk from large repos (e.g. an
 // uploaded `agave-master` monorepo). One source of truth: classifyPath().
 
+/** The web audit reads this many characters of code; anything after it is cut off. */
+export const AUDIT_CHAR_LIMIT = 80_000
+
 export type ScopeCategory = 'source' | 'interface' | 'excluded'
 
 // Audit-relevant source extensions.
@@ -102,10 +105,4 @@ export function classifyFiles<T extends HasName>(files: T[], forceInclude?: Set<
     .sort((a, b) => b.files.length - a.files.length)
 
   return { source, interfaces, excluded, inScope, langBreakdown, byFolder }
-}
-
-/** Strip the top-level folder prefix for display when everything shares one root. */
-export function relativeName(name: string, folder: string): string {
-  if (folder !== '(root)' && name.startsWith(folder + '/')) return name.slice(folder.length + 1)
-  return name
 }

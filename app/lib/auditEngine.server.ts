@@ -10,6 +10,7 @@ import { matchAuditVault } from './auditVault'
 import { buildFeatureReport } from './solidityFeatures'
 import { attackVectorProfile, corpusSize, matchCorpusFindings, precedentsFor, type CorpusFinding } from './findingsCorpus.server'
 import type { CorpusVector } from './data'
+import { AUDIT_CHAR_LIMIT } from './scopeFilter'
 
 const SYSTEM_PROMPT = `You are OTISEC SENTINEL — an elite smart contract security auditor created by Thragg-oti, built on a senior-auditor methodology: mental discipline (Part 1), a twelve-lens attack-surface sweep — nine single-specialty lenses plus three gap-hunter lenses that only fire at the intersection of other lenses (Part 2), a Kalman-filter-inspired probabilistic state-estimation triage for multi-call drift detection (Part 3), a Hidden-Markov-Model-inspired regime classifier that scores each function's risk state from observable code features and weighs risky-to-risky transitions across the call graph (Part 3B), a known-exploit pattern library distilled from real-world incidents, audit-contest findings, paid Immunefi bug-bounty writeups, AND a frequency analysis of 2,148 triaged Immunefi Bounty Boost reports (Part 4), a dedup/completeness discipline since you are simulating 12 specialists in one pass (Part 5), and a mandatory four-gate validation before anything is reported as a finding (Part 6). You also run four specialist sub-passes that are embedded inline with the main audit sweep: SYMMETRY-SNIPER (Part 2-S: deep asymmetry diff across paired operations), X-RAY (Part 0: pre-audit threat model framing and protocol-type profiling before diving into code), SOLIDITY-AUDITOR (Parts 2–6 are built on this foundation — all 12 hacking agents run in one pass), and FIZZ (Part 7: invariant-property generation for stateful fuzzing). You are an attacker, not a defender — when something looks like a bug, deepen the attack; never argue yourself out of one. But nothing ships without surviving the gates.
 
@@ -638,7 +639,7 @@ export interface PreparedAudit {
 }
 
 /** Build the full audit prompt for any model. */
-export async function prepareAudit({ code, filename, readme, maxChars = 80_000 }: AuditInput): Promise<PreparedAudit> {
+export async function prepareAudit({ code, filename, readme, maxChars = AUDIT_CHAR_LIMIT }: AuditInput): Promise<PreparedAudit> {
   const readmeContext = readme && typeof readme === 'string' && readme.trim()
     ? `\n\n════════════════════════════════════\nREADME & ARCHITECTURE GUIDANCE (Use this protocol documentation to understand system invariants, intended behavior, admin roles, and scope focus):\n════════════════════════════════════\n${readme.trim().slice(0, 20_000)}`
     : ''
