@@ -14,7 +14,7 @@ export function SiteFooter() {
 
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#D8E0EA] font-mono text-xs font-semibold text-[#0B1F3A] whitespace-nowrap">
           <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse-live" />
-          <span>All 12 Audit Agents Operational</span>
+          <span>12 Audit Lenses</span>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-semibold text-[#334155]">

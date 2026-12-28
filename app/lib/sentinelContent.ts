@@ -3,7 +3,7 @@
 // verbatim on www.otisec.live.
 
 export const HERO_METRICS = [
-  { value: '12', label: 'Parallel Agents', chip: '12×', tone: 'signal' },
+  { value: '12', label: 'Audit Lenses', chip: '12×', tone: 'signal' },
   { value: '$2.1B', label: 'Exploit Ledger', note: '(67% Logic)', chip: '2024', tone: 'rose' },
 ] as const
 
@@ -26,7 +26,7 @@ export const CAPABILITIES = [
 ] as const
 
 export const SELF_SERVE_FEATURES = [
-  '12-lens parallelized business-logic vulnerability sweep',
+  '12-lens business-logic vulnerability sweep',
   'Mandatory 4-gate validation filter (Execution, Reachability, Trigger, Impact)',
   'Auto-generated Foundry PoC test cases & Bayesian risk scoring',
   'Aave V2/V3 38-item & Uniswap V4 Hook compliance checks',
