@@ -1063,7 +1063,7 @@ export default function Home() {
                       <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded bg-[#F4F6F9] text-[#334155] border border-[#D8E0EA] text-right">{r.category}</span>
                     </div>
                     <h3 className="font-display font-bold text-lg text-[#0B1F3A] mb-2">{r.title}</h3>
-                    <div className="text-sm text-[#475569] leading-relaxed mb-5 [&_p]:!text-sm [&_p]:!text-[#475569]"><Markdown content={r.teaser} /></div>
+                    <div className="text-sm text-[#475569] leading-relaxed mb-5 [&_p]:!text-sm [&_p]:!text-[color:var(--ws-muted)]"><Markdown content={r.teaser} /></div>
                   </div>
                   <div className="pt-4 border-t border-[#D8E0EA] flex items-center justify-between gap-3">
                     <span className="font-mono text-xs font-bold text-[#059669]">{r.footer}</span>

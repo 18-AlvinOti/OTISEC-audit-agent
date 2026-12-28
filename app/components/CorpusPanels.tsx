@@ -67,7 +67,7 @@ export function AttackVectorProfile({ corpus }: { corpus: CorpusSummary | null }
             <summary className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 cursor-pointer list-none">
               <span className="text-xs font-semibold text-[#0B1F3A] w-full sm:w-56 shrink-0 sm:truncate" title={v.vulnClass}>{v.label || vectorLabel(v.vulnClass)}</span>
               <span className="flex-1 h-1.5 rounded-full bg-[#EAEFF5] overflow-hidden min-w-[40px]">
-                <span className="block h-full rounded-full bg-[#0B1F3A]" style={{ width: `${Math.max(4, (v.share / max) * 100)}%` }} />
+                <span className="block h-full rounded-full bg-[var(--data-cyan)]" style={{ width: `${Math.max(4, (v.share / max) * 100)}%` }} />
               </span>
               <span className="font-mono text-[10px] text-[#475569] w-12 text-right shrink-0">{v.share}%</span>
               <span className="hidden sm:inline font-mono text-[10px] text-[#64748B] w-32 text-right shrink-0">

@@ -43,8 +43,8 @@ export function Button({ variant = 'primary', children, icon, disabled, fullWidt
     },
     'ghost-danger': {
       fontWeight: 400,
-      color: hover && !disabled ? '#BE123C' : 'var(--text-4)',
-      border: `1px solid ${hover && !disabled ? '#FECDD3' : 'var(--border-2)'}`,
+      color: hover && !disabled ? 'var(--red)' : 'var(--text-4)',
+      border: `1px solid ${hover && !disabled ? 'var(--sev-critical-border)' : 'var(--border-2)'}`,
     },
   }
   return (
