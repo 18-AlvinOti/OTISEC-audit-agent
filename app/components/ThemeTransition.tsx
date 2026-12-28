@@ -69,7 +69,7 @@ function setTheme(dark: boolean, origin: Element) {
   transition.finished.finally(() => root.classList.remove('theme-switching'))
 }
 
-function useDark() {
+export function useDark() {
   return useSyncExternalStore(subscribe, isDark, () => false)
 }
 

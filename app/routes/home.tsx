@@ -12,6 +12,7 @@ import { AttackVectorProfile, CorpusPrecedents, vectorLabel } from '@/components
 import { requireAuth } from '@/lib/session.server'
 import { savePastReport } from '@/lib/reports'
 import { AnimatedText } from '@/components/AnimatedText'
+import { FloatingParticles } from '@/components/FloatingParticles'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 import { PastReportsList } from '@/components/PastReportsList'
@@ -446,7 +447,8 @@ export default function Home() {
 
         {/* ══ HERO + WORKBENCH ══ */}
         <section className="relative pt-10 pb-16 sm:pt-14 sm:pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#D8E0EA]">
-          <div className="max-w-6xl mx-auto">
+          <FloatingParticles className="inset-x-0 top-0 h-[720px] max-h-full" />
+          <div className="relative max-w-6xl mx-auto">
             <div className="text-center max-w-4xl mx-auto mb-10">
               <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#D8E0EA] shadow-sm mb-5">
                 <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse-live" />

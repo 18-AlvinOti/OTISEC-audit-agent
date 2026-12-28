@@ -3,6 +3,7 @@ import type { Route } from './+types/welcome'
 import { Icon } from '@/components/Icon'
 import { Button } from '@/components/Button'
 import { AnimatedText } from '@/components/AnimatedText'
+import { FloatingParticles } from '@/components/FloatingParticles'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 
@@ -62,6 +63,9 @@ export default function Welcome() {
           position: 'absolute', inset: 0, zIndex: 1,
           background: 'linear-gradient(180deg, rgba(11,31,58,0.62) 0%, rgba(11,31,58,0.45) 45%, var(--hero-fade) 82%, var(--ws-canvas) 100%)',
         }} />
+
+        {/* White on both themes: the video behind it is always dark. */}
+        <FloatingParticles color="#FFFFFF" className="inset-0 h-full z-[1]" />
 
         <Link to="/" aria-label="Go to home" style={{
           position: 'absolute', inset: 0, zIndex: 2, display: 'block',
