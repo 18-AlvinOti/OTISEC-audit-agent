@@ -9,7 +9,6 @@ import { CorpusPrecedents } from './CorpusPanels'
 interface Props {
   finding: Finding
   index: number
-  isLive: boolean
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
@@ -34,7 +33,7 @@ function toArray(v: unknown): string[] {
 }
 
 /** Expandable audit finding card — sev badge, confidence, title; body follows the full report format: summary, root cause, symmetry, preconditions, attack path, impact, PoC, mitigation, tags. */
-export default function FindingCard({ finding, index, isLive }: Props) {
+export default function FindingCard({ finding, index }: Props) {
   const [open, setOpen] = useState(index === 0)
   const [hover, setHover] = useState(false)
   const sev = finding.sev || 'INFO'
@@ -64,11 +63,6 @@ export default function FindingCard({ finding, index, isLive }: Props) {
             borderRadius: 'var(--radius-sm)', background: 'var(--fill-1)',
             color: 'var(--text-muted)', border: '1px solid var(--border-2)', flexShrink: 0,
           }}>{finding.confidence}%</span>
-        )}
-        {isLive && (
-          <span title="Live finding from your contract" style={{
-            width: 8, height: 8, borderRadius: '50%', background: 'var(--teal-400)', flexShrink: 0,
-          }} />
         )}
         <span style={{ flex: 1, fontSize: 'var(--text-sm)', fontWeight: 500, color: 'var(--text-strong)' }}>
           {finding.id}: {finding.title}

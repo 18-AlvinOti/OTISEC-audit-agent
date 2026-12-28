@@ -39,7 +39,7 @@ export function PastReportsList() {
         )}
       </div>
       <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 20 }}>
-        Stored locally in this browser only — live audit runs are saved here automatically, demo runs are not.
+        Stored locally in this browser only — audits are saved here automatically.
       </p>
 
       {reports.length === 0 ? (
@@ -92,7 +92,7 @@ export function PastReportsList() {
                       <ExportButtons payload={r} compact />
                     </div>
                     {r.findings.map((f, i) => (
-                      <FindingCard key={`${f.id}-${i}`} finding={f} index={i} isLive />
+                      <FindingCard key={`${f.id}-${i}`} finding={f} index={i} />
                     ))}
                   </div>
                 )}

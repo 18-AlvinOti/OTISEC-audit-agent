@@ -2,12 +2,12 @@ import { useState, useCallback, useRef, useMemo } from 'react'
 import { useDropzone } from 'react-dropzone'
 import {
   AlertTriangle, Anchor, BarChart3, Check, ChevronDown, ChevronRight, ClipboardCheck, Copy,
-  ExternalLink, FileText, FolderOpen, Scale, Search, Upload, X, Zap,
+  ExternalLink, FileText, FolderOpen, Scale, Search, Upload, Zap,
 } from 'lucide-react'
 import FindingCard from '@/components/FindingCard'
 import { ProgressBar } from '@/components/ProgressBar'
 import { Markdown } from '@/components/Markdown'
-import { PROB_MODELS, AAVE_CHECKLIST, VULN_MATRIX, DEMO_FINDINGS, CHAINLIGHT_INSIGHTS, Finding, Lead, SoloditRef, CorpusSummary } from '@/lib/data'
+import { PROB_MODELS, AAVE_CHECKLIST, VULN_MATRIX, CHAINLIGHT_INSIGHTS, Finding, Lead, SoloditRef, CorpusSummary } from '@/lib/data'
 import { AttackVectorProfile, CorpusPrecedents, vectorLabel } from '@/components/CorpusPanels'
 import { requireAuth } from '@/lib/session.server'
 import { savePastReport } from '@/lib/reports'
@@ -21,7 +21,7 @@ import { FileTree } from '@/components/FileTree'
 import { AUDIT_CHAR_LIMIT, classifyFiles, classifyPath } from '@/lib/scopeFilter'
 import { openQuoteDrawer } from '@/lib/quote'
 import {
-  HERO_METRICS, GATES, PROTOCOL_STRIP, FEATURED_REPORTS, CAPABILITIES, SELF_SERVE_FEATURES, RETAINER_FEATURES,
+  HERO_METRICS, GATES, PROTOCOL_STRIP, CAPABILITIES, SELF_SERVE_FEATURES, RETAINER_FEATURES,
 } from '@/lib/sentinelContent'
 import JSZip from 'jszip'
 import type { Route } from './+types/home'
@@ -114,7 +114,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 type Tab = 'audit' | 'prob' | 'aave' | 'matrix' | 'insights' | 'score' | 'history'
-type Proto = 'lending' | 'dex' | 'bridge' | 'staking' | 'derivatives' | 'nft'
+
 
 const PHASES = [
   'X-Ray: protocol profiling & threat model',
@@ -127,36 +127,28 @@ const PHASES = [
   'Synthesizing & deduplicating findings',
 ]
 
-const PROTOS: { k: Proto; label: string; icon: string }[] = [
-  { k: 'lending', label: 'Lending', icon: '💰' },
-  { k: 'dex', label: 'DEX / AMM', icon: '🔄' },
-  { k: 'bridge', label: 'Bridge', icon: '🌉' },
-  { k: 'staking', label: 'Staking', icon: '🔒' },
-  { k: 'derivatives', label: 'Perps', icon: '📊' },
-  { k: 'nft', label: 'NFT', icon: '🖼️' },
-]
-
 // Every one of the 17 probability models (app/lib/data.ts PROB_MODELS) is mapped to exactly
 // one scoring dimension below, so each model has a concrete say in the overall risk score —
-// not just Bayesian. When a live audit has findings, each dimension's score is recomputed
-// from the findings whose "prob" tags fall in that dimension's model list (see scoreDims below);
-// in demo mode it falls back to these baseline values.
-const SCORE_DIMS: { l: string; v: number; models: string[] }[] = [
-  { l: 'Oracle Safety', v: 84, models: ['Log-Normal', 'Exponential'] },
-  { l: 'Access Control', v: 78, models: ['Game Theory', 'Binomial'] },
-  { l: 'Reentrancy Guards', v: 88, models: ['Markov Chain', 'Kalman Filter', 'Hidden Markov Model'] },
-  { l: 'Arithmetic Safety', v: 85, models: ['Normal / Gaussian', 'Beta Distribution'] },
-  { l: 'Flash Loan Risk', v: 74, models: ['Poisson Process', 'Monte Carlo', 'Copula Models'] },
-  { l: 'Liquidation Logic', v: 80, models: ['Weibull Distribution', 'Queueing Theory'] },
-  { l: 'Token Integration', v: 76, models: ['Bayesian Inference', 'Geometric'] },
-  { l: 'Governance Risk', v: 82, models: ['Pareto / Power Law'] },
+// not just Bayesian. Each dimension's score is computed from the audit's findings whose "prob"
+// tags fall in that dimension's model list (see scoreDims below).
+const SCORE_DIMS: { l: string; models: string[] }[] = [
+  { l: 'Oracle Safety', models: ['Log-Normal', 'Exponential'] },
+  { l: 'Access Control', models: ['Game Theory', 'Binomial'] },
+  { l: 'Reentrancy Guards', models: ['Markov Chain', 'Kalman Filter', 'Hidden Markov Model'] },
+  { l: 'Arithmetic Safety', models: ['Normal / Gaussian', 'Beta Distribution'] },
+  { l: 'Flash Loan Risk', models: ['Poisson Process', 'Monte Carlo', 'Copula Models'] },
+  { l: 'Liquidation Logic', models: ['Weibull Distribution', 'Queueing Theory'] },
+  { l: 'Token Integration', models: ['Bayesian Inference', 'Geometric'] },
+  { l: 'Governance Risk', models: ['Pareto / Power Law'] },
 ]
+
+/** Score of a dimension that no finding counts against. */
+const STARTING_SCORE = 92
 
 const SEV_SCORE_WEIGHT: Record<string, number> = { CRITICAL: 22, HIGH: 15, MEDIUM: 9, LOW: 4, INFO: 1 }
 
 export default function Home() {
   const [tab, setTab] = useState<Tab>('audit')
-  const [proto, setProto] = useState<Proto>('lending')
   const [files, setFiles] = useState<File[]>([])
   const [findings, setFindings] = useState<Finding[]>([])
   const [leads, setLeads] = useState<Lead[]>([])
@@ -166,7 +158,6 @@ export default function Home() {
   const [phase, setPhase] = useState(-1)
   const [progress, setProgress] = useState(0)
   const [progressLabel, setProgressLabel] = useState('')
-  const [isLive, setIsLive] = useState(false)
   const [auditMeta, setAuditMeta] = useState('')
   const [apiError, setApiError] = useState('')
   const [detectedProtocol, setDetectedProtocol] = useState('')
@@ -181,7 +172,7 @@ export default function Home() {
   const [effort, setEffort] = useState<'medium' | 'high'>('high')
   // Paths ticked in the file tree — exactly what the audit sends.
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  // Names from the last live run, so its exports stay correct if the ticks change afterwards.
+  // Names from the last run, so its exports stay correct if the ticks change afterwards.
   const [auditedNames, setAuditedNames] = useState('')
   const folderInputRef = useRef<HTMLInputElement>(null)
   const [readmeText, setReadmeText] = useState<string>('')
@@ -231,13 +222,10 @@ export default function Home() {
     setProgressLabel(PHASES[p] || 'Complete')
   }
 
-  async function runAudit(demoProto?: Proto) {
-    if (running) return
-    const targetProto = demoProto || proto
-    const isDemo = !files.length || !!demoProto
-    if (demoProto) { setProto(demoProto); setFiles([]); setSelected(new Set()); setReadmeText('') }
+  async function runAudit() {
+    if (running || selectedFiles.length === 0) return
     const fileNames = selectedFiles.map(f => f.name).join(', ')
-    if (!isDemo) setAuditedNames(fileNames)
+    setAuditedNames(fileNames)
 
     setRunning(true)
     setHasRun(true)
@@ -248,94 +236,76 @@ export default function Home() {
     setCorpus(null)
     setTab('audit')
 
-    let liveFindingsResult: Finding[] | null = null
-    let liveLeadsResult: Lead[] = []
-    let liveSoloditResult: SoloditRef[] = []
-    let liveCorpusResult: CorpusSummary | null = null
-    let liveAuditFailed = false
+    let auditFindings: Finding[] = []
+    let auditLeads: Lead[] = []
+    let auditSolodit: SoloditRef[] = []
+    let auditCorpus: CorpusSummary | null = null
+    let auditFailed = false
 
-    if (!isDemo && files.length > 0) {
-      // Live mode: run real pipeline
-      for (let i = 0; i < PHASES.length; i++) {
-        setPhaseProgress(i, Math.round(10 + i * 18))
-        if (i === 1) {
-          // Call API on phase 2
-          try {
-            const allCode = await Promise.all(selectedFiles.map(async f => fileHeader(f.name) + await f.text()))
-            const combinedCode = allCode.join('\n\n')
+    for (let i = 0; i < PHASES.length; i++) {
+      setPhaseProgress(i, Math.round(10 + i * 18))
+      if (i === 1) {
+        // Call API on phase 2
+        try {
+          const allCode = await Promise.all(selectedFiles.map(async f => fileHeader(f.name) + await f.text()))
+          const combinedCode = allCode.join('\n\n')
 
-            const res = await fetch('/api/audit', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                code: combinedCode,
-                filename: fileNames,
-                readme: readmeText,
-                effort,
-              }),
-            })
+          const res = await fetch('/api/audit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              code: combinedCode,
+              filename: fileNames,
+              readme: readmeText,
+              effort,
+            }),
+          })
 
-            const data = await res.json()
-            if (!res.ok || data.error) {
-              // Genuine API/network failure — show error banner and DO NOT fall back to demo findings
-              setApiError(data.error || `HTTP ${res.status}`)
-              liveAuditFailed = true
-              liveFindingsResult = []
-            } else if (Array.isArray(data.findings)) {
-              // Valid response — even an empty array is a real result ("clean contract")
-              liveFindingsResult = data.findings
-              liveLeadsResult = Array.isArray(data.leads) ? data.leads : []
-              liveSoloditResult = Array.isArray(data.soloditRefs) ? data.soloditRefs : []
-              liveCorpusResult = data.corpus && Array.isArray(data.corpus.vectors) ? data.corpus : null
-              if (data.protocolType) {
-                setDetectedProtocol(data.protocolType)
-              }
+          const data = await res.json()
+          if (!res.ok || data.error) {
+            // Genuine API/network failure — show the error banner, with no findings
+            setApiError(data.error || `HTTP ${res.status}`)
+            auditFailed = true
+          } else if (Array.isArray(data.findings)) {
+            // Valid response — even an empty array is a real result ("clean contract")
+            auditFindings = data.findings
+            auditLeads = Array.isArray(data.leads) ? data.leads : []
+            auditSolodit = Array.isArray(data.soloditRefs) ? data.soloditRefs : []
+            auditCorpus = data.corpus && Array.isArray(data.corpus.vectors) ? data.corpus : null
+            if (data.protocolType) {
+              setDetectedProtocol(data.protocolType)
             }
-          } catch (err: unknown) {
-            setApiError(`Network error: ${err instanceof Error ? err.message : 'Unknown'}`)
-            liveAuditFailed = true
-            liveFindingsResult = []
           }
-          await sleep(300)
-        } else {
-          await sleep(400)
+        } catch (err: unknown) {
+          setApiError(`Network error: ${err instanceof Error ? err.message : 'Unknown'}`)
+          auditFailed = true
         }
-        setPhaseProgress(i, Math.round(18 + (i + 1) * 16))
+        await sleep(300)
+      } else {
+        await sleep(400)
       }
-    } else {
-      // Demo mode: animate pipeline
-      for (let i = 0; i < PHASES.length; i++) {
-        setPhaseProgress(i, Math.round(10 + i * 18))
-        await sleep(450)
-      }
+      setPhaseProgress(i, Math.round(18 + (i + 1) * 16))
     }
 
     setProgress(100)
     setProgressLabel('Complete')
     setPhase(5)
 
-    // In demo mode: use DEMO_FINDINGS.
-    // In live mode (isDemo === false): use live findings if successful, or [] if failed (NEVER fall back to demo).
-    const live = !isDemo
-    const finalFindings = live ? (liveFindingsResult || []) : (DEMO_FINDINGS[targetProto] || DEMO_FINDINGS.lending)
-    setFindings(finalFindings)
-    setLeads(live ? liveLeadsResult : [])
-    setSoloditRefs(live ? liveSoloditResult : [])
-    setCorpus(live ? liveCorpusResult : null)
-    setIsLive(live)
-
-    const src = live ? fileNames : `demo: ${targetProto}`
-    setAuditMeta(live && liveAuditFailed ? `Audit failed · ${src}` : `${finalFindings.length} findings · ${src}`)
+    setFindings(auditFindings)
+    setLeads(auditLeads)
+    setSoloditRefs(auditSolodit)
+    setCorpus(auditCorpus)
+    setAuditMeta(auditFailed ? `Audit failed · ${fileNames}` : `${auditFindings.length} findings · ${fileNames}`)
     setRunning(false)
 
-    // Only real, successful audits get saved to Past Reports.
-    if (live && !liveAuditFailed) {
+    // Only successful audits get saved to Past Reports.
+    if (!auditFailed) {
       savePastReport({
         filename: fileNames || 'unknown',
-        findings: finalFindings,
-        leads: liveLeadsResult,
-        soloditRefs: liveSoloditResult,
-        corpus: liveCorpusResult,
+        findings: auditFindings,
+        leads: auditLeads,
+        soloditRefs: auditSolodit,
+        corpus: auditCorpus,
       })
     }
     findingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -380,18 +350,16 @@ export default function Home() {
 
   // Recompute each dimension from live findings' "prob" tags so every one of the 17
   // probability models genuinely contributes to the score when it fires on a real finding.
-  const scoreDims = (isLive && findings.length > 0)
-    ? SCORE_DIMS.map(dim => {
-      const hits = findings.filter(f => (f.prob || []).some(p => dim.models.includes(p)))
-      const deduction = hits.reduce((sum, f) => sum + (SEV_SCORE_WEIGHT[f.sev] || 5) * ((f.confidence ?? 70) / 100), 0)
-      return { ...dim, v: Math.max(5, Math.round(92 - deduction)) }
-    })
-    : SCORE_DIMS
+  const scored = hasRun && !running && !apiError
+  const scoreDims = SCORE_DIMS.map(dim => {
+    const hits = findings.filter(f => (f.prob || []).some(p => dim.models.includes(p)))
+    const deduction = hits.reduce((sum, f) => sum + (SEV_SCORE_WEIGHT[f.sev] || 5) * ((f.confidence ?? 70) / 100), 0)
+    return { ...dim, v: Math.max(5, Math.round(STARTING_SCORE - deduction)) }
+  })
   const overall = Math.round(scoreDims.reduce((a, d) => a + d.v, 0) / scoreDims.length)
 
   // ── Presentation-only state (V2.2 layout) ──
   const [matrixQuery, setMatrixQuery] = useState('')
-  const [reportKey, setReportKey] = useState<string | null>(null)
   const [toast, setToast] = useState('')
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showToast = (msg: string) => {
@@ -420,9 +388,8 @@ export default function Home() {
         ? 'Pipeline halted — see error below'
         : `4/4 Validation Gates Applied · ${findings.length} finding${findings.length === 1 ? '' : 's'} survived`
 
-  // Lead finding panel: the top real finding after a run, or a clearly-labelled sample before one.
-  const isSample = !hasRun
-  const lead: Finding | null = findings[0] ?? (hasRun ? null : DEMO_FINDINGS.lending[0])
+  // Lead finding panel: the top finding of the last run.
+  const lead: Finding | undefined = findings[0]
   const leadPoc = (lead?.poc || '').replace(/```[a-zA-Z]*\n?/g, '').trim()
 
   const copyPoc = async () => {
@@ -438,8 +405,6 @@ export default function Home() {
     }
     showToast('Foundry PoC copied to clipboard')
   }
-
-  const report = FEATURED_REPORTS.find(r => r.key === reportKey) || null
 
   const TABS: { key: Tab; label: string; count?: number }[] = [
     { key: 'audit', label: 'Audit Engine', count: findings.length || undefined },
@@ -487,20 +452,18 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <div className="grid grid-cols-2 max-w-2xl mx-auto gap-3 sm:gap-4 mb-6">
               {HERO_METRICS.map(m => (
                 <div key={m.label} className="rounded-xl bg-white border border-[#D8E0EA] shadow-ledger px-4 py-3.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className={`font-mono font-bold text-xl sm:text-2xl ${m.tone === 'signal' ? 'text-[#059669]' : m.tone === 'bullion' ? 'text-[#B45309]' : 'text-[#0B1F3A]'}`}>{m.value}</div>
+                    <div className={`font-mono font-bold text-xl sm:text-2xl ${m.tone === 'signal' ? 'text-[#059669]' : 'text-[#0B1F3A]'}`}>{m.value}</div>
                     <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
                       {m.label} {'note' in m && <span className="text-[#B45309]">{m.note}</span>}
                     </div>
                   </div>
                   <div className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center font-mono font-bold text-[10px] ${
                     m.tone === 'signal' ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#059669]'
-                      : m.tone === 'bullion' ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
-                        : m.tone === 'rose' ? 'bg-[#FFF1F2] border-[#FECDD3] text-[#BE123C]'
-                          : 'bg-[#F4F6F9] border-[#D8E0EA] text-[#0B1F3A]'}`}>{m.chip}</div>
+                      : 'bg-[#FFF1F2] border-[#FECDD3] text-[#BE123C]'}`}>{m.chip}</div>
                 </div>
               ))}
             </div>
@@ -632,21 +595,11 @@ export default function Home() {
                         </span>
                       </div>
                       <button type="button" disabled={selectedFiles.length === 0 || running} onClick={() => runAudit()}
-                        title={files.length === 0 ? 'Upload contract files first — or try a preset below' : selectedFiles.length === 0 ? 'Tick at least one file to audit' : undefined}
+                        title={files.length === 0 ? 'Upload contract files first' : selectedFiles.length === 0 ? 'Tick at least one file to audit' : undefined}
                         className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-xs sm:text-sm bg-[#059669] hover:bg-[#047857] text-white shadow-signal transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#059669]">
                         {running ? <span className="spinner">⬡</span> : <Zap className="w-4 h-4" strokeWidth={2.5} />}
                         <span>{running ? 'Running audit…' : 'Run OTISEC Audit'}</span>
                       </button>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#475569]">
-                      <span className="font-mono text-[11px] font-semibold">Try live target preset:</span>
-                      {([['lending', 'Lending Protocol'], ['dex', 'Uniswap V4 Hook / DEX'], ['bridge', 'Cross-Chain Bridge']] as [Proto, string][]).map(([p, label]) => (
-                        <button key={p} type="button" disabled={running} onClick={() => runAudit(p)}
-                          className="font-mono text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#F4F6F9] hover:bg-[#0B1F3A] text-[#0B1F3A] hover:text-white border border-[#D8E0EA] transition-all cursor-pointer disabled:opacity-50">
-                          {label}
-                        </button>
-                      ))}
                     </div>
 
                     {/* Four-gate stepper */}
@@ -703,16 +656,11 @@ export default function Home() {
                                 {lead.sev}{typeof lead.confidence === 'number' ? ` · ${lead.confidence}% CONFIDENCE` : ''}
                               </span>
                               <span className="font-display font-bold text-sm text-white">
-                                {isSample ? 'Sample output · Lending preset' : auditMeta}
+                                {auditMeta}
                               </span>
-                              {hasRun && (
-                                <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border ${isLive ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-amber-500/20 text-amber-200 border-amber-400/40'}`}>
-                                  {isLive ? 'LIVE' : 'DEMO'}
-                                </span>
-                              )}
                             </div>
                             <div className="font-mono text-xs font-semibold text-[#34D399]">
-                              {isSample ? 'Upload contracts to generate live findings' : `✓ Gate-validated${leadPoc ? ' · PoC included' : ''}`}
+                              ✓ Gate-validated{leadPoc ? ' · PoC included' : ''}
                             </div>
                           </div>
                           <div className="p-5 space-y-4">
@@ -756,7 +704,7 @@ export default function Home() {
                         <div className="mt-8">
                           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                             <h3 className="font-display font-bold text-lg text-[#0B1F3A]">Full Findings Report</h3>
-                            {isLive && <ExportButtons payload={{ filename: auditedNames || 'audit', findings, leads, soloditRefs, corpus }} />}
+                            <ExportButtons payload={{ filename: auditedNames || 'audit', findings, leads, soloditRefs, corpus }} />
                           </div>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                             {([['Critical', sevCounts.CRITICAL || 0, 'text-[#BE123C]'], ['High', sevCounts.HIGH || 0, 'text-[#B45309]'], ['Medium', sevCounts.MEDIUM || 0, 'text-[#A16207]'], ['Low / Info', (sevCounts.LOW || 0) + (sevCounts.INFO || 0), 'text-[#1D4ED8]']] as [string, number, string][]).map(([l, v, c]) => (
@@ -767,7 +715,7 @@ export default function Home() {
                             ))}
                           </div>
                           {findings.map((f, i) => (
-                            <FindingCard key={`${f.id}-${i}`} finding={f} index={i} isLive={isLive} />
+                            <FindingCard key={`${f.id}-${i}`} finding={f} index={i} />
                           ))}
                         </div>
                       )}
@@ -793,7 +741,7 @@ export default function Home() {
                         </div>
                       )}
 
-                      {hasRun && isLive && <AttackVectorProfile corpus={corpus} />}
+                      {hasRun && <AttackVectorProfile corpus={corpus} />}
 
                       {soloditRefs.length > 0 && (
                         <div className="mt-6">
@@ -1010,27 +958,31 @@ export default function Home() {
                     <div>
                       <h3 className="font-display font-bold text-lg text-[#0B1F3A]">8-Dimension Bayesian Risk Score</h3>
                       <p className="text-xs sm:text-sm text-[#475569]">
-                        {isLive && findings.length > 0 ? 'Recomputed from this audit’s findings — all 17 probability models weighted across 8 dimensions.' : 'Demo baseline — run a live audit to recompute every dimension from real findings.'}
+                        {scored ? 'Computed from this audit’s findings — all 17 probability models weighted across 8 dimensions.' : 'Run an audit to score your contracts across 8 dimensions.'}
                       </p>
                     </div>
-                    <div className="px-4 py-2 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] font-mono text-sm font-semibold text-[#0B1F3A] whitespace-nowrap">
-                      Composite Score: <span className={`font-bold ${overall > 75 ? 'text-[#059669]' : overall > 50 ? 'text-[#B45309]' : 'text-[#BE123C]'}`}>{overall} / 100</span>
+                    {scored && (
+                      <div className="px-4 py-2 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] font-mono text-sm font-semibold text-[#0B1F3A] whitespace-nowrap">
+                        Composite Score: <span className={`font-bold ${overall > 75 ? 'text-[#059669]' : overall > 50 ? 'text-[#B45309]' : 'text-[#BE123C]'}`}>{overall} / 100</span>
+                      </div>
+                    )}
+                  </div>
+                  {scored && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
+                      {scoreDims.map(d => {
+                        const tone = d.v > 75 ? ['text-[#059669]', 'bg-[#059669]'] : d.v > 50 ? ['text-[#B45309]', 'bg-[#D97706]'] : ['text-[#BE123C]', 'bg-[#E11D48]']
+                        return (
+                          <div key={d.l} className="p-3.5 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA]">
+                            <div className="flex justify-between mb-2"><span className="text-[#334155] font-semibold">{d.l}</span><span className={`font-bold ${tone[0]}`}>{d.v}</span></div>
+                            <div className="h-1.5 rounded-full bg-[#EAEFF5] overflow-hidden"><div className={`h-full rounded-full transition-all duration-700 ${tone[1]}`} style={{ width: `${d.v}%` }} /></div>
+                            <div className="mt-2 text-[10px] text-[#64748B] truncate" title={d.models.join(' · ')}>{d.models.join(' · ')}</div>
+                          </div>
+                        )
+                      })}
                     </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
-                    {scoreDims.map(d => {
-                      const tone = d.v > 75 ? ['text-[#059669]', 'bg-[#059669]'] : d.v > 50 ? ['text-[#B45309]', 'bg-[#D97706]'] : ['text-[#BE123C]', 'bg-[#E11D48]']
-                      return (
-                        <div key={d.l} className="p-3.5 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA]">
-                          <div className="flex justify-between mb-2"><span className="text-[#334155] font-semibold">{d.l}</span><span className={`font-bold ${tone[0]}`}>{d.v}</span></div>
-                          <div className="h-1.5 rounded-full bg-[#EAEFF5] overflow-hidden"><div className={`h-full rounded-full transition-all duration-700 ${tone[1]}`} style={{ width: `${d.v}%` }} /></div>
-                          <div className="mt-2 text-[10px] text-[#64748B] truncate" title={d.models.join(' · ')}>{d.models.join(' · ')}</div>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  )}
                   <div className="mt-5 p-3.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E3A8A] leading-relaxed">
-                    <strong>Bayesian update rule:</strong> P(vuln|evidence) = P(evidence|vuln)·P(vuln) / P(evidence). Each finding’s severity and confidence deduct from every dimension whose mapped model appears in its “prob” tags; untouched dimensions stay at baseline.
+                    <strong>Bayesian update rule:</strong> P(vuln|evidence) = P(evidence|vuln)·P(vuln) / P(evidence). Each finding’s severity and confidence deduct from every dimension whose mapped model appears in its “prob” tags; dimensions with no matching findings score {STARTING_SCORE}.
                   </div>
                 </div>
               )}
@@ -1045,45 +997,14 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══ FEATURED REPORTS ══ */}
-        <section id="reports" className="relative scroll-mt-20 py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#D8E0EA] bg-white">
+        {/* ══ PROTOCOL COVERAGE ══ */}
+        <section className="relative py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#D8E0EA] bg-white">
           <div className="max-w-6xl mx-auto">
-            <div className="mb-14">
-              <div className="text-center font-mono text-[11px] font-bold uppercase tracking-widest text-[#475569] mb-5">Institutional Protocol Architectures &amp; Invariant Benchmarks Covered</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {PROTOCOL_STRIP.map((p, i) => (
-                  <div key={p} className="px-4 py-3 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] flex items-center justify-center gap-2 font-display font-bold text-sm text-[#0B1F3A]">
-                    <span className={`w-2 h-2 rounded-full ${i % 2 ? 'bg-[#B45309]' : 'bg-[#059669]'}`} /><span>{p}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-              <div>
-                <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#B45309] mb-2">Institutional Audit Archive</div>
-                <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#0B1F3A] tracking-tight"><AnimatedText>Featured Gate-Validated Audit Reports</AnimatedText></h2>
-              </div>
-              <p className="text-sm text-[#475569] max-w-md">Real business-logic vulnerabilities isolated and proven with executable Foundry PoCs prior to institutional capital deployment.</p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {FEATURED_REPORTS.map(r => (
-                <div key={r.key} className="institutional-card rounded-2xl p-6 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <SevPill sev={r.sev} />
-                      <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded bg-[#F4F6F9] text-[#334155] border border-[#D8E0EA] text-right">{r.category}</span>
-                    </div>
-                    <h3 className="font-display font-bold text-lg text-[#0B1F3A] mb-2">{r.title}</h3>
-                    <div className="text-sm text-[#475569] leading-relaxed mb-5 [&_p]:!text-sm [&_p]:!text-[color:var(--ws-muted)]"><Markdown content={r.teaser} /></div>
-                  </div>
-                  <div className="pt-4 border-t border-[#D8E0EA] flex items-center justify-between gap-3">
-                    <span className="font-mono text-xs font-bold text-[#059669]">{r.footer}</span>
-                    <button type="button" onClick={() => setReportKey(r.key)} className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-[#0B1F3A] hover:bg-[#14325B] text-white transition-all cursor-pointer">
-                      <span>Inspect Summary</span><span>↗</span>
-                    </button>
-                  </div>
+            <div className="text-center font-mono text-[11px] font-bold uppercase tracking-widest text-[#475569] mb-5">Institutional Protocol Architectures &amp; Invariant Benchmarks Covered</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {PROTOCOL_STRIP.map((p, i) => (
+                <div key={p} className="px-4 py-3 rounded-xl bg-[#F4F6F9] border border-[#D8E0EA] flex items-center justify-center gap-2 font-display font-bold text-sm text-[#0B1F3A]">
+                  <span className={`w-2 h-2 rounded-full ${i % 2 ? 'bg-[#B45309]' : 'bg-[#059669]'}`} /><span>{p}</span>
                 </div>
               ))}
             </div>
@@ -1169,39 +1090,11 @@ export default function Home() {
       </main>
 
       <SiteFooter />
-
-      {/* Featured report modal */}
-      {report && (
-        <div className="fixed inset-0 z-50 bg-[#0B1F3A]/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setReportKey(null)}>
-          <div role="dialog" aria-modal="true" aria-label={report.title} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-[#D8E0EA] p-6 sm:p-7 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
-            <div className="flex items-start justify-between gap-4 border-b border-[#D8E0EA] pb-4">
-              <div>
-                <SevPill sev={report.sev} label={report.badge} />
-                <h3 className="font-display font-bold text-xl text-[#0B1F3A] mt-2">{report.title}</h3>
-              </div>
-              <button type="button" onClick={() => setReportKey(null)} className="p-2 rounded-xl bg-[#F4F6F9] text-[#475569] hover:text-[#0B1F3A] cursor-pointer" aria-label="Close"><X className="w-4 h-4" /></button>
-            </div>
-            <p className="text-sm text-[#334155] leading-relaxed">{report.body}</p>
-            <div className="rounded-xl bg-[#0A1628] border border-[#1E293B] p-4 font-mono text-xs text-[#34D399] overflow-x-auto"><pre>{report.poc}</pre></div>
-            <div className="pt-3 flex flex-wrap items-center justify-between gap-3">
-              <span className="font-mono text-xs font-semibold text-[#475569]">Verified via 4-Gate Validation + Manual Remediation Review</span>
-              <button type="button" onClick={() => { setReportKey(null); openQuoteDrawer('Audit Inquiry from Past Report') }} className="px-4 py-2.5 rounded-xl font-bold text-xs bg-[#B45309] hover:bg-[#92400E] text-white shadow-bullion cursor-pointer">
-                Book Similar Protocol Audit →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
 
 const CAP_ICONS = { scale: Scale, zap: Zap, anchor: Anchor, chart: BarChart3, clipboard: ClipboardCheck, search: Search } as const
-
-function SevPill({ sev, label }: { sev: 'CRITICAL' | 'HIGH' | 'MEDIUM'; label?: string }) {
-  const cls = sev === 'CRITICAL' ? 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]' : sev === 'HIGH' ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' : 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
-  return <span className={`inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded border ${cls}`}>{label || sev}</span>
-}
 
 function PanelHeader({ title, sub, pill, pillTone = 'signal' }: { title: string; sub: string; pill: string; pillTone?: 'signal' | 'bullion' }) {
   return (

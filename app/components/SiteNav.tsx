@@ -16,7 +16,6 @@ export const SITE_LINKS = [
 /** Workbench page sections (anchors on `/`). */
 const SECTION_LINKS = [
   { label: 'Live Workbench', hash: 'workbench' },
-  { label: 'Audit Reports', hash: 'reports' },
   { label: 'Capabilities', hash: 'capabilities' },
   { label: 'Engagement Tiers', hash: 'engagement-tiers' },
 ]

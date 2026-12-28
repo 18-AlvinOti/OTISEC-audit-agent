@@ -17,7 +17,7 @@ function isBrowser() {
   return typeof window !== 'undefined' && !!window.localStorage
 }
 
-/** Live audit results only — never persists demo runs. Client-side only (no backend), capped at 15 most recent. */
+/** Results of successful audits. Client-side only (no backend), capped at 15 most recent. */
 export function savePastReport(report: Omit<PastReport, 'id' | 'timestamp'>) {
   if (!isBrowser()) return
   try {
