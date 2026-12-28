@@ -381,7 +381,7 @@ export default function Home() {
     return apiError ? 'HALTED' : 'PASSED'
   }
   const gateStatusText = running
-    ? `Running 12-agent sweep · ${progressLabel || 'initialising'}`
+    ? `Running 12-lens sweep · ${progressLabel || 'initialising'}`
     : !hasRun
       ? 'All 4 Gates Ready · Zero False-Positive Filter'
       : apiError
