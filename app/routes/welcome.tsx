@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import type { Route } from './+types/welcome'
 import { Icon } from '@/components/Icon'
 import { Button } from '@/components/Button'
+import { AnimatedText } from '@/components/AnimatedText'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 
@@ -77,9 +78,9 @@ export default function Welcome() {
           </div>
 
           <h1 className="font-display" style={{ fontSize: 'clamp(2.25rem, 6vw, 3.6rem)', fontWeight: 600, lineHeight: 1.08, margin: '0 0 20px' }}>
-            <span style={{ color: '#fff' }}>Audit smart contracts</span>
+            <span style={{ color: '#fff' }}><AnimatedText>Audit smart contracts</AnimatedText></span>
             <br />
-            <span style={{ color: '#FBBF24', fontStyle: 'italic', fontWeight: 500 }}>like an attacker.</span>
+            <span style={{ color: '#FBBF24', fontStyle: 'italic', fontWeight: 500 }}><AnimatedText startIndex={3}>like an attacker.</AnimatedText></span>
           </h1>
 
           <p style={{ fontSize: 'var(--text-base)', color: 'rgba(255,255,255,0.8)', lineHeight: 'var(--leading-relaxed)', maxWidth: 560, margin: '0 auto 32px' }}>
@@ -116,7 +117,7 @@ export default function Welcome() {
       {/* FEATURE GRID — 6 cards */}
       <section style={{ maxWidth: 1040, margin: '0 auto', padding: '32px 20px 80px' }}>
         <h2 className="font-display" style={{ textAlign: 'center', fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 8 }}>
-          One tool, six lenses on your protocol
+          <AnimatedText>One tool, six lenses on your protocol</AnimatedText>
         </h2>
         <p style={{ textAlign: 'center', fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 40 }}>
           Everything in the audit dashboard, unlocked after you sign in
@@ -144,7 +145,7 @@ export default function Welcome() {
       {/* PIPELINE — numbered steps, centered */}
       <section id="how-it-works" style={{ maxWidth: 640, margin: '0 auto', padding: '0 20px 96px', scrollMarginTop: 80 }}>
         <h2 className="font-display" style={{ textAlign: 'center', fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 40 }}>
-          Five phases, every audit
+          <AnimatedText>Five phases, every audit</AnimatedText>
         </h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
           {PIPELINE.map((p, i) => (

@@ -1,6 +1,7 @@
 import type { Route } from './+types/about'
 import { Icon } from '@/components/Icon'
 import { BrandMark } from '@/components/BrandMark'
+import { AnimatedText } from '@/components/AnimatedText'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 
@@ -32,7 +33,7 @@ export default function About() {
           }}>
             <BrandMark size={28} />
           </div>
-          <h1 className="font-display" style={{ fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 6 }}>Alvin Gilbert</h1>
+          <h1 className="font-display" style={{ fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', fontWeight: 600, color: 'var(--text-strong)', marginBottom: 6 }}><AnimatedText>Alvin Gilbert</AnimatedText></h1>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-tiny)', color: 'var(--teal-400)', textTransform: 'uppercase', letterSpacing: 'var(--tracking-wider)' }}>
             Thragg-oti · OTI SEC LTD.
           </div>
